@@ -28,6 +28,7 @@ const LANGUAGE_ID_TO_TAG: Record<string, GrammarTag> = {
 export class ParserManager implements vscode.Disposable {
   private initPromise: Promise<void> | null = null;
   private readonly bundles = new Map<GrammarTag, GrammarBundle>();
+  private readonly loading = new Map<GrammarTag, Promise<GrammarBundle | null>>();
   private readonly failed = new Set<GrammarTag>();
   private readonly toastShown = new Set<GrammarTag>();
   private disposed = false;
@@ -56,9 +57,31 @@ export class ParserManager implements vscode.Disposable {
     if (cached) {
       return cached;
     }
+    const inFlight = this.loading.get(tag);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const loadPromise = this.loadAndCache(tag).finally(() => {
+      this.loading.delete(tag);
+    });
+    this.loading.set(tag, loadPromise);
+    return loadPromise;
+  }
+
+  private async loadAndCache(tag: GrammarTag): Promise<GrammarBundle | null> {
     try {
       await this.ensureInit();
       const bundle = await this.loadBundle(tag);
+      if (this.disposed) {
+        try {
+          bundle.query.delete();
+          bundle.parser.delete();
+        } catch {
+          /* best-effort */
+        }
+        return null;
+      }
       this.bundles.set(tag, bundle);
       this.output.appendLine(`[parser] loaded grammar '${tag}'`);
       return bundle;
@@ -102,6 +125,11 @@ export class ParserManager implements vscode.Disposable {
     try {
       query = new Query(language, querySrc);
     } catch (err) {
+      try {
+        parser.delete();
+      } catch {
+        /* best-effort */
+      }
       const msg = err instanceof Error ? err.message : String(err);
       this.output.appendLine(`[parser] query compile failed for '${tag}': ${msg}`);
       this.output.appendLine(`[parser] query source:\n${querySrc}`);

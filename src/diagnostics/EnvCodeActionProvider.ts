@@ -13,6 +13,12 @@ export interface AddArgs {
   variables: VariableToAdd[];
 }
 
+interface GroupedMissing {
+  key: string;
+  type: EnvType;
+  diags: vscode.Diagnostic[];
+}
+
 export class EnvCodeActionProvider implements vscode.CodeActionProvider {
   static readonly metadata: vscode.CodeActionProviderMetadata = {
     providedCodeActionKinds: [vscode.CodeActionKind.QuickFix]
@@ -31,6 +37,9 @@ export class EnvCodeActionProvider implements vscode.CodeActionProvider {
     context: vscode.CodeActionContext,
     _token: vscode.CancellationToken
   ): Promise<vscode.CodeAction[]> {
+    if (!this.settings.enabledLanguages.includes(document.languageId)) {
+      return [];
+    }
     const diagnostics = context.diagnostics.filter((d) => d.source === 'EnvArchitex');
     if (diagnostics.length === 0) {
       return [];
@@ -49,9 +58,8 @@ export class EnvCodeActionProvider implements vscode.CodeActionProvider {
       typeByKey.set(ref.key, ref.inferredType);
     }
 
-    const actions: vscode.CodeAction[] = [];
-    const missingExample: { key: string; type: EnvType; diag: vscode.Diagnostic }[] = [];
-    const missingLocal: { key: string; type: EnvType; diag: vscode.Diagnostic }[] = [];
+    const missingExample = new Map<string, GroupedMissing>();
+    const missingLocal = new Map<string, GroupedMissing>();
 
     for (const diag of diagnostics) {
       const key = this.keyFromDiagnostic(diag);
@@ -60,22 +68,52 @@ export class EnvCodeActionProvider implements vscode.CodeActionProvider {
       }
       const type = typeByKey.get(key) ?? 'string';
       if (diag.code === 'missing-from-example') {
-        missingExample.push({ key, type, diag });
+        const entry = missingExample.get(key);
+        if (entry) {
+          entry.diags.push(diag);
+        } else {
+          missingExample.set(key, { key, type, diags: [diag] });
+        }
       } else if (diag.code === 'missing-from-local') {
-        missingLocal.push({ key, type, diag });
+        const entry = missingLocal.get(key);
+        if (entry) {
+          entry.diags.push(diag);
+        } else {
+          missingLocal.set(key, { key, type, diags: [diag] });
+        }
       }
     }
 
+    const actions: vscode.CodeAction[] = [];
+    const offeredTargets = new Set<string>();
+    const offeredSources = new Set<string>();
+    const preferredExampleKeys = new Set<string>();
+
     for (const mapping of this.workspace.getMappings()) {
       for (const target of mapping.targets) {
+        if (offeredTargets.has(target)) {
+          continue;
+        }
+        offeredTargets.add(target);
+
+        const missingForTarget = [...missingExample.values()].filter(
+          (m) => !this.workspace.hasKeyInFile(folder.uri.fsPath, target, m.key)
+        );
+        if (missingForTarget.length === 0) {
+          continue;
+        }
+
         const targetUri = this.workspace.getFileUri(folder.uri.fsPath, target);
-        for (const m of missingExample) {
+        for (const m of missingForTarget) {
           const a = new vscode.CodeAction(
             `Add '${m.key}' to ${target}`,
             vscode.CodeActionKind.QuickFix
           );
-          a.diagnostics = [m.diag];
-          a.isPreferred = true;
+          a.diagnostics = m.diags;
+          if (!preferredExampleKeys.has(m.key)) {
+            a.isPreferred = true;
+            preferredExampleKeys.add(m.key);
+          }
           a.command = {
             command: ADD_TO_EXAMPLE_CMD,
             title: a.title,
@@ -89,19 +127,19 @@ export class EnvCodeActionProvider implements vscode.CodeActionProvider {
           actions.push(a);
         }
 
-        if (missingExample.length > 1) {
+        if (missingForTarget.length > 1) {
           const batch = new vscode.CodeAction(
-            `Add ${missingExample.length} missing variables to ${target}`,
+            `Add ${missingForTarget.length} missing variables to ${target}`,
             vscode.CodeActionKind.QuickFix
           );
-          batch.diagnostics = missingExample.map((m) => m.diag);
+          batch.diagnostics = missingForTarget.flatMap((m) => m.diags);
           batch.command = {
             command: ADD_TO_EXAMPLE_CMD,
             title: batch.title,
             arguments: [
               {
                 targetUri,
-                variables: missingExample.map((m) => ({ key: m.key, type: m.type }))
+                variables: missingForTarget.map((m) => ({ key: m.key, type: m.type }))
               } satisfies AddArgs
             ]
           };
@@ -109,24 +147,30 @@ export class EnvCodeActionProvider implements vscode.CodeActionProvider {
         }
       }
 
-      const sourceUri = this.workspace.getFileUri(folder.uri.fsPath, mapping.source);
-      for (const m of missingLocal) {
-        const a = new vscode.CodeAction(
-          `Add '${m.key}' to ${mapping.source} (empty placeholder)`,
-          vscode.CodeActionKind.QuickFix
+      if (!offeredSources.has(mapping.source)) {
+        offeredSources.add(mapping.source);
+        const missingForSource = [...missingLocal.values()].filter(
+          (m) => !this.workspace.hasKeyInFile(folder.uri.fsPath, mapping.source, m.key)
         );
-        a.diagnostics = [m.diag];
-        a.command = {
-          command: ADD_TO_ENV_CMD,
-          title: a.title,
-          arguments: [
-            {
-              targetUri: sourceUri,
-              variables: [{ key: m.key, type: m.type }]
-            } satisfies AddArgs
-          ]
-        };
-        actions.push(a);
+        const sourceUri = this.workspace.getFileUri(folder.uri.fsPath, mapping.source);
+        for (const m of missingForSource) {
+          const a = new vscode.CodeAction(
+            `Add '${m.key}' to ${mapping.source} (empty placeholder)`,
+            vscode.CodeActionKind.QuickFix
+          );
+          a.diagnostics = m.diags;
+          a.command = {
+            command: ADD_TO_ENV_CMD,
+            title: a.title,
+            arguments: [
+              {
+                targetUri: sourceUri,
+                variables: [{ key: m.key, type: m.type }]
+              } satisfies AddArgs
+            ]
+          };
+          actions.push(a);
+        }
       }
     }
 

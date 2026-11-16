@@ -7,6 +7,11 @@ interface FolderEntry {
   keysByFile: Map<string, Set<string>>;
 }
 
+export interface ResolvedTrackedEnv {
+  folder: vscode.WorkspaceFolder;
+  entry: string;
+}
+
 export class EnvWorkspace implements vscode.Disposable {
   private readonly entries = new Map<string, FolderEntry>();
   private readonly emitter = new vscode.EventEmitter<void>();
@@ -62,6 +67,16 @@ export class EnvWorkspace implements vscode.Disposable {
     return basenames.some((b) => entry.keysByFile.get(b)?.has(key) ?? false);
   }
 
+  setKeys(folderFsPath: string, entryName: string, keys: Set<string>): void {
+    let entry = this.entries.get(folderFsPath);
+    if (!entry) {
+      entry = { keysByFile: new Map() };
+      this.entries.set(folderFsPath, entry);
+    }
+    entry.keysByFile.set(entryName, new Set(keys));
+    this.emitter.fire();
+  }
+
   getFileUri(folderFsPath: string, basename: string): vscode.Uri {
     return vscode.Uri.file(path.join(folderFsPath, basename));
   }
@@ -102,20 +117,37 @@ export class EnvWorkspace implements vscode.Disposable {
     return vscode.workspace.getWorkspaceFolder(documentUri);
   }
 
-  private isTracked(uri: vscode.Uri): boolean {
-    const base = path.basename(uri.fsPath);
-    return this.trackedBasenames.has(base);
+  resolveTracked(uri: vscode.Uri): ResolvedTrackedEnv | null {
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
+    if (!folder) {
+      return null;
+    }
+    const rel = path.relative(folder.uri.fsPath, uri.fsPath).replace(/\\/g, '/');
+    for (const tracked of this.trackedBasenames) {
+      const normTracked = tracked.replace(/\\/g, '/').replace(/^\.\//, '');
+      if (rel === normTracked) {
+        return { folder, entry: tracked };
+      }
+    }
+    return null;
   }
 
   private async onWatched(uri: vscode.Uri): Promise<void> {
-    if (!this.isTracked(uri)) {
+    const resolved = this.resolveTracked(uri);
+    if (!resolved) {
       return;
     }
-    const folder = vscode.workspace.getWorkspaceFolder(uri);
-    if (!folder) {
-      return;
+    const fsPath = resolved.folder.uri.fsPath;
+    const keys = await this.readKeys(path.join(fsPath, resolved.entry));
+    let folderEntry = this.entries.get(fsPath);
+    if (!folderEntry) {
+      folderEntry = { keysByFile: new Map() };
+      this.entries.set(fsPath, folderEntry);
     }
-    await this.refreshFolder(folder);
+    folderEntry.keysByFile.set(resolved.entry, keys);
+    this.output.appendLine(
+      `[env] folder '${resolved.folder.name}': updated ${resolved.entry}=${keys.size}`
+    );
     this.emitter.fire();
   }
 
@@ -128,11 +160,13 @@ export class EnvWorkspace implements vscode.Disposable {
 
   private async refreshFolder(folder: vscode.WorkspaceFolder): Promise<void> {
     const fsPath = folder.uri.fsPath;
-    const keysByFile = new Map<string, Set<string>>();
-    for (const basename of this.trackedBasenames) {
-      const keys = await this.readKeys(path.join(fsPath, basename));
-      keysByFile.set(basename, keys);
-    }
+    const names = [...this.trackedBasenames];
+    const results = await Promise.all(
+      names.map(
+        async (basename) => [basename, await this.readKeys(path.join(fsPath, basename))] as const
+      )
+    );
+    const keysByFile = new Map<string, Set<string>>(results);
     this.entries.set(fsPath, { keysByFile });
     this.output.appendLine(
       `[env] folder '${folder.name}': tracking ${keysByFile.size} file(s): ${[...keysByFile.entries()].map(([b, k]) => `${b}=${k.size}`).join(', ')}`

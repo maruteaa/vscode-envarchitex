@@ -29,20 +29,30 @@ const JS_TS_TSX_QUERY = `
 ;; const { VAR, OTHER } = process.env
 (variable_declarator
   name: (object_pattern
-    (shorthand_property_identifier_pattern) @var_name)
+    (shorthand_property_identifier_pattern) @var_name @ref)
   value: (member_expression
     object: (identifier) @_proc3 (#eq? @_proc3 "process")
-    property: (property_identifier) @_env3 (#eq? @_env3 "env"))) @ref
+    property: (property_identifier) @_env3 (#eq? @_env3 "env")))
 
-;; const { VAR: alias } = process.env (renamed destructure)
+;; const { VAR = default } = process.env
+(variable_declarator
+  name: (object_pattern
+    (object_assignment_pattern
+      left: (shorthand_property_identifier_pattern) @var_name @ref
+      right: (_) @default_value))
+  value: (member_expression
+    object: (identifier) @_proc4 (#eq? @_proc4 "process")
+    property: (property_identifier) @_env4 (#eq? @_env4 "env")))
+
+;; const { VAR: alias } = process.env or const { VAR: alias = default } = process.env
 (variable_declarator
   name: (object_pattern
     (pair_pattern
-      key: (property_identifier) @var_name
-      value: (_)))
+      key: (property_identifier) @var_name @ref
+      value: (_) @default_value))
   value: (member_expression
-    object: (identifier) @_proc4 (#eq? @_proc4 "process")
-    property: (property_identifier) @_env4 (#eq? @_env4 "env"))) @ref
+    object: (identifier) @_proc5 (#eq? @_proc5 "process")
+    property: (property_identifier) @_env5 (#eq? @_env5 "env")))
 `;
 
 const PYTHON_QUERY = `
@@ -82,9 +92,11 @@ const RUST_QUERY = `
 ;; std::env::var("VAR") or env::var("VAR") or std::env::var_os("VAR")
 (call_expression
   function: (scoped_identifier
+    path: (_) @_path (#match? @_path "^(std::)?env$")
     name: (identifier) @_fn
     (#match? @_fn "^(var|var_os)$"))
   arguments: (arguments
+    .
     (string_literal) @var_name_string)) @ref
 
 ;; standalone var("VAR") or var_os("VAR")
@@ -92,14 +104,17 @@ const RUST_QUERY = `
   function: (identifier) @_fn2
   (#match? @_fn2 "^(var|var_os)$")
   arguments: (arguments
+    .
     (string_literal) @var_name_string)) @ref
 
 ;; raw string: std::env::var(r#"VAR"#)
 (call_expression
   function: (scoped_identifier
+    path: (_) @_path3 (#match? @_path3 "^(std::)?env$")
     name: (identifier) @_fn3
     (#match? @_fn3 "^(var|var_os)$"))
   arguments: (arguments
+    .
     (raw_string_literal) @var_name_string)) @ref
 
 ;; standalone raw string: var(r#"VAR"#)
@@ -107,6 +122,7 @@ const RUST_QUERY = `
   function: (identifier) @_fn4
   (#match? @_fn4 "^(var|var_os)$")
   arguments: (arguments
+    .
     (raw_string_literal) @var_name_string)) @ref
 `;
 
@@ -226,6 +242,12 @@ export function stripStringQuotes(text: string): string {
     return rustRawMatch[2];
   }
   s = s.replace(/^(?:[rRbBuUfF]{1,2}|@)/, '');
+  if (
+    s.length >= 6 &&
+    ((s.startsWith('"""') && s.endsWith('"""')) || (s.startsWith("'''") && s.endsWith("'''")))
+  ) {
+    return s.slice(3, -3);
+  }
   if (s.length >= 2) {
     const first = s.charAt(0);
     const last = s.charAt(s.length - 1);

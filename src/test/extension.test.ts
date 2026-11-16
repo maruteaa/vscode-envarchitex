@@ -1,6 +1,8 @@
 import * as assert from 'node:assert';
 import { EnvFileParser } from '../env/EnvFileParser.js';
 import { isValidEnvKey, stripStringQuotes } from '../parsing/queries.js';
+import { KeyedMutex } from '../sync/KeyedMutex.js';
+import { compileGlobs } from '../config/globMatcher.js';
 
 suite('EnvFileParser', () => {
   const parser = new EnvFileParser();
@@ -51,6 +53,56 @@ suite('EnvFileParser', () => {
     const keys = parser.keysOf(parsed);
     assert.deepStrictEqual([...keys].sort(), ['A', 'B']);
   });
+
+  test('B-20: preserves unquoted # values without preceding whitespace', () => {
+    const color = 'COLOR=#007bff\n';
+    const parsedColor = parser.parse(color);
+    const kvColor = parsedColor.lines[0];
+    assert.strictEqual(kvColor.kind, 'kv');
+    if (kvColor.kind === 'kv') {
+      assert.strictEqual(kvColor.rawValue, '#007bff');
+      assert.strictEqual(kvColor.inlineComment, null);
+    }
+    assert.strictEqual(parser.serialize(parsedColor), color);
+
+    const url = 'URL=https://example.com/#hook\n';
+    const parsedUrl = parser.parse(url);
+    const kvUrl = parsedUrl.lines[0];
+    assert.strictEqual(kvUrl.kind, 'kv');
+    if (kvUrl.kind === 'kv') {
+      assert.strictEqual(kvUrl.rawValue, 'https://example.com/#hook');
+      assert.strictEqual(kvUrl.inlineComment, null);
+    }
+    assert.strictEqual(parser.serialize(parsedUrl), url);
+  });
+
+  test('B-20: preserves tab and zero-space comment separators on repeated round-trips', () => {
+    const tabLine = 'PORT=8080\t# c\n';
+    const onceTab = parser.serialize(parser.parse(tabLine));
+    assert.strictEqual(onceTab, tabLine);
+    assert.strictEqual(parser.serialize(parser.parse(onceTab)), tabLine);
+
+    const noSpaceQuoted = 'A="x"# c\n';
+    const onceNoSpace = parser.serialize(parser.parse(noSpaceQuoted));
+    assert.strictEqual(onceNoSpace, noSpaceQuoted);
+    assert.strictEqual(parser.serialize(parser.parse(onceNoSpace)), noSpaceQuoted);
+  });
+
+  test('B-21: handles mixed CRLF and LF line endings without corrupting keys or truncating values', () => {
+    const mixedTrailingLf = 'A=1\r\nB=2\n';
+    const parsed1 = parser.parse(mixedTrailingLf);
+    assert.strictEqual(parsed1.lines.length, 2);
+    const bLine = parsed1.lines[1];
+    assert.strictEqual(bLine.kind, 'kv');
+    if (bLine.kind === 'kv') {
+      assert.strictEqual(bLine.key, 'B');
+      assert.strictEqual(bLine.rawValue, '2');
+    }
+
+    const mixedMiddleLf = 'A=1\nB=2\r\nC=3\r\n';
+    const parsed2 = parser.parse(mixedMiddleLf);
+    assert.deepStrictEqual([...parser.keysOf(parsed2)].sort(), ['A', 'B', 'C']);
+  });
 });
 
 suite('isValidEnvKey', () => {
@@ -76,13 +128,66 @@ suite('stripStringQuotes', () => {
     assert.strictEqual(stripStringQuotes("'PORT'"), 'PORT');
   });
 
-  test('handles Python, Rust, and C# string prefixes', () => {
+  test('handles Python, Rust, and C# string prefixes and triple quotes (B-13)', () => {
     assert.strictEqual(stripStringQuotes('f"PORT"'), 'PORT');
-    assert.strictEqual(stripStringQuotes('r\'PORT\''), 'PORT');
+    assert.strictEqual(stripStringQuotes("r'PORT'"), 'PORT');
     assert.strictEqual(stripStringQuotes('rb"PORT"'), 'PORT');
     assert.strictEqual(stripStringQuotes('r"PORT"'), 'PORT');
     assert.strictEqual(stripStringQuotes('r#"PORT"#'), 'PORT');
     assert.strictEqual(stripStringQuotes('@"PORT"'), 'PORT');
+    assert.strictEqual(stripStringQuotes('"""TRIPLE_KEY"""'), 'TRIPLE_KEY');
+    assert.strictEqual(stripStringQuotes("'''TRIPLE_KEY'''"), 'TRIPLE_KEY');
+    assert.strictEqual(stripStringQuotes('f"""TRIPLE_KEY"""'), 'TRIPLE_KEY');
+  });
+});
+
+suite('KeyedMutex (B-14)', () => {
+  test('serializes overlapping tasks on the same key', async () => {
+    const mutex = new KeyedMutex();
+    let active = 0;
+    let maxActive = 0;
+    const work = (ms: number) => async () => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, ms));
+      active--;
+    };
+
+    const a = mutex.run('k', work(40));
+    const b = mutex.run('k', work(80));
+    await new Promise((r) => setTimeout(r, 55)); // A done, B still running
+    const c = mutex.run('k', work(40));
+    await Promise.all([a, b, c]);
+
+    assert.strictEqual(maxActive, 1);
+  });
+
+  test('recovers lock chain after an error', async () => {
+    const mutex = new KeyedMutex();
+    await assert.rejects(() =>
+      mutex.run('k', async () => {
+        throw new Error('boom');
+      })
+    );
+    const val = await mutex.run('k', async () => 42);
+    assert.strictEqual(val, 42);
+  });
+});
+
+suite('globMatcher (B-23)', () => {
+  test('matches absolute, relative, zero-depth **/, brace, and case-insensitive globs', () => {
+    const abs = 'c:/Users/me/proj/src/generated/x.test.ts';
+    const rel = 'src/generated/x.test.ts';
+
+    assert.strictEqual(compileGlobs(['**/node_modules/**'], true)(abs, rel), false);
+    assert.strictEqual(
+      compileGlobs(['**/node_modules/**'], true)('c:/proj/node_modules/pkg/a.js', 'node_modules/pkg/a.js'),
+      true
+    );
+    assert.strictEqual(compileGlobs(['src/generated/**'], true)(abs, rel), true);
+    assert.strictEqual(compileGlobs(['**/*.{test,spec}.ts'], true)(abs, rel), true);
+    assert.strictEqual(compileGlobs(['**/Generated/**'], true)(abs, rel), true);
+    assert.strictEqual(compileGlobs(['src/**/test.ts'], true)('c:/proj/src/test.ts', 'src/test.ts'), true);
   });
 });
 
@@ -94,4 +199,3 @@ suite('SyncMapping validation', () => {
     assert.deepStrictEqual(mappings[0].targets, ['.env.example']);
   });
 });
-

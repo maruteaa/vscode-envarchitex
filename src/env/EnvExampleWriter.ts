@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { EnvFileParser, type ParsedEnvFile, type EnvLine } from './EnvFileParser.js';
 import type { EnvType } from '../detection/TypeInferenceEngine.js';
 import type { Settings } from '../config/Settings.js';
+import { KeyedMutex } from '../sync/KeyedMutex.js';
 
 const HEADER = '# Added by EnvArchitex';
 
@@ -13,50 +14,56 @@ export interface VariableToAdd {
 export interface AppendResult {
   added: string[];
   alreadyPresent: string[];
+  allKeys: Set<string>;
 }
 
 export class EnvExampleWriter {
+  private readonly mutex = new KeyedMutex();
+
   constructor(
     private readonly parser: EnvFileParser,
     private readonly settings: Settings,
     private readonly output: vscode.OutputChannel
-  ) { }
+  ) {}
 
   async append(uri: vscode.Uri, variables: VariableToAdd[]): Promise<AppendResult> {
     if (variables.length === 0) {
-      return { added: [], alreadyPresent: [] };
+      return { added: [], alreadyPresent: [], allKeys: new Set() };
     }
 
-    const existing = await this.readOrEmpty(uri);
-    const existingKeys = this.parser.keysOf(existing);
+    return this.mutex.run(uri.toString(), async () => {
+      const existing = await this.readOrEmpty(uri);
+      const existingKeys = this.parser.keysOf(existing);
 
-    const truly: VariableToAdd[] = [];
-    const already: string[] = [];
-    const seen = new Set<string>();
-    for (const v of variables) {
-      if (seen.has(v.key)) {
-        continue;
+      const truly: VariableToAdd[] = [];
+      const already: string[] = [];
+      const seen = new Set<string>();
+      for (const v of variables) {
+        if (seen.has(v.key)) {
+          continue;
+        }
+        seen.add(v.key);
+        if (existingKeys.has(v.key)) {
+          already.push(v.key);
+        } else {
+          truly.push(v);
+        }
       }
-      seen.add(v.key);
-      if (existingKeys.has(v.key)) {
-        already.push(v.key);
-      } else {
-        truly.push(v);
+
+      if (truly.length === 0) {
+        return { added: [], alreadyPresent: already, allKeys: existingKeys };
       }
-    }
 
-    if (truly.length === 0) {
-      return { added: [], alreadyPresent: already };
-    }
+      const updated = this.appendSection(existing, truly);
+      const text = this.parser.serialize(updated);
+      await vscode.workspace.fs.writeFile(uri, Buffer.from(text, 'utf8'));
 
-    const updated = this.appendSection(existing, truly);
-    const text = this.parser.serialize(updated);
-    await vscode.workspace.fs.writeFile(uri, Buffer.from(text, 'utf8'));
-
-    this.output.appendLine(
-      `[writer] appended ${truly.length} variable(s) to ${vscode.workspace.asRelativePath(uri)}`
-    );
-    return { added: truly.map((v) => v.key), alreadyPresent: already };
+      const allKeys = this.parser.keysOf(updated);
+      this.output.appendLine(
+        `[writer] appended ${truly.length} variable(s) to ${vscode.workspace.asRelativePath(uri)}`
+      );
+      return { added: truly.map((v) => v.key), alreadyPresent: already, allKeys };
+    });
   }
 
   private appendSection(file: ParsedEnvFile, variables: VariableToAdd[]): ParsedEnvFile {
@@ -106,6 +113,7 @@ export class EnvExampleWriter {
       key: v.key,
       rawValue: isString ? '""' : '',
       quote: isString ? '"' : null,
+      commentSep: inlineComment ? ' ' : '',
       inlineComment,
       exported: false,
       lineNumber: 0

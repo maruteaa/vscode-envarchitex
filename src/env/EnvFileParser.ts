@@ -6,6 +6,7 @@ export type EnvLine =
       key: string;
       rawValue: string;
       quote: Quote;
+      commentSep: string;
       inlineComment: string | null;
       exported: boolean;
       lineNumber: number;
@@ -23,14 +24,15 @@ const EXPORT_PREFIX = /^export\s+/;
 
 export class EnvFileParser {
   parse(text: string): ParsedEnvFile {
-    const eol: '\n' | '\r\n' = text.includes('\r\n') ? '\r\n' : '\n';
-    const trailingNewline = text.endsWith('\n');
+    const crlfCount = (text.match(/\r\n/g) ?? []).length;
+    const lfCount = (text.match(/(?<!\r)\n/g) ?? []).length;
+    const eol: '\n' | '\r\n' = crlfCount > lfCount ? '\r\n' : '\n';
 
-    const stripped = trailingNewline
-      ? text.slice(0, text.length - (eol === '\r\n' ? 2 : 1))
-      : text;
+    const trailingMatch = /\r?\n$/.exec(text);
+    const trailingNewline = trailingMatch !== null;
+    const stripped = trailingMatch ? text.slice(0, text.length - trailingMatch[0].length) : text;
 
-    const rawLines = text.length === 0 ? [] : stripped.split(eol);
+    const rawLines = text.length === 0 ? [] : stripped.split(/\r?\n/);
     const lines: EnvLine[] = rawLines.map((line, idx) => this.parseLine(line, idx + 1));
 
     return { lines, eol, trailingNewline };
@@ -86,13 +88,19 @@ export class EnvFileParser {
       key,
       rawValue: parsed.value,
       quote: parsed.quote,
+      commentSep: parsed.commentSep,
       inlineComment: parsed.inlineComment,
       exported,
       lineNumber
     };
   }
 
-  private splitValueAndComment(rest: string): { value: string; quote: Quote; inlineComment: string | null } {
+  private splitValueAndComment(rest: string): {
+    value: string;
+    quote: Quote;
+    commentSep: string;
+    inlineComment: string | null;
+  } {
     let i = 0;
     while (i < rest.length && (rest.charAt(i) === ' ' || rest.charAt(i) === '\t')) {
       i++;
@@ -101,7 +109,7 @@ export class EnvFileParser {
     const trimmed = rest.slice(i);
 
     if (trimmed.length === 0) {
-      return { value: leading, quote: null, inlineComment: null };
+      return { value: leading, quote: null, commentSep: '', inlineComment: null };
     }
 
     const first = trimmed.charAt(0);
@@ -122,22 +130,43 @@ export class EnvFileParser {
       const valueWithQuotes = trimmed.slice(0, j + 1);
       const after = trimmed.slice(j + 1);
       const commentIdx = after.indexOf('#');
-      const inlineComment = commentIdx >= 0 ? after.slice(commentIdx) : null;
-      const trailingPad = commentIdx >= 0 ? after.slice(0, commentIdx) : after;
+      if (commentIdx >= 0) {
+        return {
+          value: leading + valueWithQuotes,
+          quote,
+          commentSep: after.slice(0, commentIdx),
+          inlineComment: after.slice(commentIdx)
+        };
+      }
       return {
-        value: leading + valueWithQuotes + trailingPad,
+        value: leading + valueWithQuotes + after,
         quote,
-        inlineComment
+        commentSep: '',
+        inlineComment: null
       };
     }
 
-    const commentIdx = trimmed.indexOf('#');
-    if (commentIdx >= 0) {
-      const valuePart = trimmed.slice(0, commentIdx);
-      const inlineComment = trimmed.slice(commentIdx);
-      return { value: leading + valuePart, quote: null, inlineComment };
+    if (leading.length > 0 && first === '#') {
+      return {
+        value: '',
+        quote: null,
+        commentSep: leading,
+        inlineComment: trimmed
+      };
     }
-    return { value: leading + trimmed, quote: null, inlineComment: null };
+
+    const match = /(\s+)(#.*)$/.exec(trimmed);
+    if (match && match.index !== undefined) {
+      const valuePart = trimmed.slice(0, match.index);
+      return {
+        value: leading + valuePart,
+        quote: null,
+        commentSep: match[1],
+        inlineComment: match[2]
+      };
+    }
+
+    return { value: leading + trimmed, quote: null, commentSep: '', inlineComment: null };
   }
 
   private serializeLine(line: EnvLine): string {
@@ -148,8 +177,8 @@ export class EnvFileParser {
         return line.text;
       case 'kv': {
         const prefix = line.exported ? 'export ' : '';
-        const comment = line.inlineComment ? line.inlineComment : '';
-        const sep = line.inlineComment && !line.rawValue.endsWith(' ') ? ' ' : '';
+        const comment = line.inlineComment ?? '';
+        const sep = line.inlineComment ? line.commentSep : '';
         return `${prefix}${line.key}=${line.rawValue}${sep}${comment}`;
       }
     }

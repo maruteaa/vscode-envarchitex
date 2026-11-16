@@ -1,26 +1,30 @@
 import type { Node } from 'web-tree-sitter';
-import type { GrammarTag } from '../parsing/queries.js';
+import { stripStringQuotes, type GrammarTag } from '../parsing/queries.js';
 
 export type EnvType = 'string' | 'number' | 'boolean';
 
-const NUMBER_FN_JS = new Set(['parseInt', 'parseFloat', 'Number']);
-const BOOLEAN_FN_JS = new Set(['Boolean']);
-const BOOLEAN_LITERAL_JS = new Set([
-  'true', 'false', 'True', 'False', 'TRUE', 'FALSE',
-  '"true"', '"false"', '"True"', '"False"', '"TRUE"', '"FALSE"',
-  "'true'", "'false'", "'True'", "'False'", "'TRUE'", "'FALSE'"
+const NUMBER_FN_JS = new Set([
+  'parseInt',
+  'parseFloat',
+  'Number',
+  'Number.parseInt',
+  'Number.parseFloat'
 ]);
+const BOOLEAN_FN_JS = new Set(['Boolean']);
 
 const NUMBER_FN_PY = new Set(['int', 'float']);
 const BOOLEAN_FN_PY = new Set(['bool']);
-const BOOLEAN_LITERAL_PY = new Set([
-  "'true'", '"true"', "'false'", '"false"',
-  "'True'", '"True"', "'False'", '"False"',
-  "'TRUE'", '"TRUE"', "'FALSE'", '"FALSE"',
-  'True', 'False', 'TRUE', 'FALSE', 'true', 'false'
-]);
 
 const MAX_PARENT_DEPTH = 4;
+const MAX_PARENT_DEPTH_RUST = 8;
+
+const EMPTY_SET = new Set<string>();
+const NUMBER_FN_RUST = new Set(['parse']);
+const RUST_NUMERIC_PRIMITIVES = new Set([
+  'u8', 'u16', 'u32', 'u64', 'u128', 'usize',
+  'i8', 'i16', 'i32', 'i64', 'i128', 'isize',
+  'f32', 'f64'
+]);
 
 const NUMBER_FN_PHP = new Set(['intval', 'floatval']);
 const BOOLEAN_FN_PHP = new Set(['boolval']);
@@ -28,40 +32,65 @@ const BOOLEAN_FN_PHP = new Set(['boolval']);
 const NUMBER_FN_GO = new Set(['Atoi', 'ParseInt', 'ParseFloat']);
 const BOOLEAN_FN_GO = new Set(['ParseBool']);
 
-const NUMBER_FN_JAVA = new Set(['parseInt', 'parseDouble', 'parseFloat', 'parseLong', 'valueOf']);
-const BOOLEAN_FN_JAVA = new Set(['parseBoolean', 'valueOf', 'equalsIgnoreCase', 'equals']);
+const NUMBER_FN_JAVA = new Set([
+  'parseInt', 'parseDouble', 'parseFloat', 'parseLong', 'parseShort',
+  'Integer.parseInt', 'Integer.valueOf',
+  'Long.parseLong', 'Long.valueOf',
+  'Double.parseDouble', 'Double.valueOf',
+  'Float.parseFloat', 'Float.valueOf',
+  'Short.parseShort', 'Short.valueOf'
+]);
+const BOOLEAN_FN_JAVA = new Set([
+  'parseBoolean',
+  'Boolean.parseBoolean', 'Boolean.valueOf'
+]);
+const JAVA_EQUALS_METHODS = new Set(['equals', 'equalsIgnoreCase']);
 
-const NUMBER_FN_CSHARP = new Set(['Parse', 'ToInt32', 'ToDouble', 'ToSingle', 'ToInt64']);
-const BOOLEAN_FN_CSHARP = new Set(['Parse', 'ToBoolean']);
+const NUMBER_FN_CSHARP = new Set([
+  'ToInt32', 'ToInt64', 'ToInt16', 'ToDouble', 'ToSingle', 'ToDecimal',
+  'Convert.ToInt32', 'Convert.ToInt64', 'Convert.ToInt16', 'Convert.ToDouble', 'Convert.ToSingle', 'Convert.ToDecimal',
+  'int.Parse', 'int.TryParse', 'Int32.Parse', 'Int32.TryParse',
+  'long.Parse', 'long.TryParse', 'Int64.Parse', 'Int64.TryParse',
+  'short.Parse', 'short.TryParse', 'Int16.Parse', 'Int16.TryParse',
+  'double.Parse', 'double.TryParse', 'Double.Parse', 'Double.TryParse',
+  'float.Parse', 'float.TryParse', 'Single.Parse', 'Single.TryParse',
+  'decimal.Parse', 'decimal.TryParse', 'Decimal.Parse', 'Decimal.TryParse'
+]);
+const BOOLEAN_FN_CSHARP = new Set([
+  'ToBoolean', 'Convert.ToBoolean',
+  'bool.Parse', 'bool.TryParse', 'Boolean.Parse', 'Boolean.TryParse'
+]);
 
-const NUMBER_FN_CPP = new Set(['atoi', 'atof', 'atol', 'strtol', 'strtod', 'strtof', 'stoi', 'stod', 'stof']);
+const NUMBER_FN_CPP = new Set([
+  'atoi', 'atof', 'atol', 'strtol', 'strtod', 'strtof', 'stoi', 'stod', 'stof'
+]);
 
 export class TypeInferenceEngine {
   infer(refNode: Node, defaultValueNode: Node | null, tag: GrammarTag): EnvType {
     switch (tag) {
       case 'python': {
-        const fromDefault = this.inferFromDefaultValue(defaultValueNode);
-        if (fromDefault) {
-          return fromDefault;
+        const ctx = this.inferPython(refNode);
+        if (ctx !== 'string') {
+          return ctx;
         }
-        return this.inferPython(refNode);
+        return this.inferFromDefaultValue(defaultValueNode) ?? 'string';
       }
       case 'ruby': {
-        const fromDefault = this.inferFromDefaultValue(defaultValueNode);
-        if (fromDefault) {
-          return fromDefault;
+        const ctx = this.inferRuby(refNode);
+        if (ctx !== 'string') {
+          return ctx;
         }
-        return this.inferRuby(refNode);
+        return this.inferFromDefaultValue(defaultValueNode) ?? 'string';
       }
       case 'php': {
-        const fromDefault = this.inferFromDefaultValue(defaultValueNode);
-        if (fromDefault) {
-          return fromDefault;
+        const ctx = this.inferGeneric(refNode, NUMBER_FN_PHP, BOOLEAN_FN_PHP);
+        if (ctx !== 'string') {
+          return ctx;
         }
-        return this.inferGeneric(refNode, NUMBER_FN_PHP, BOOLEAN_FN_PHP);
+        return this.inferFromDefaultValue(defaultValueNode) ?? 'string';
       }
       case 'rust':
-        return this.inferGeneric(refNode, new Set(['parse']), new Set());
+        return this.inferGeneric(refNode, NUMBER_FN_RUST, EMPTY_SET, MAX_PARENT_DEPTH_RUST);
       case 'go':
         return this.inferGeneric(refNode, NUMBER_FN_GO, BOOLEAN_FN_GO);
       case 'java':
@@ -69,42 +98,92 @@ export class TypeInferenceEngine {
       case 'c-sharp':
         return this.inferGeneric(refNode, NUMBER_FN_CSHARP, BOOLEAN_FN_CSHARP);
       case 'cpp':
-        return this.inferGeneric(refNode, NUMBER_FN_CPP, new Set());
-      default:
-        return this.inferJsTs(refNode);
+        return this.inferGeneric(refNode, NUMBER_FN_CPP, EMPTY_SET);
+      default: {
+        const ctx = this.inferJsTs(refNode);
+        if (ctx !== 'string') {
+          return ctx;
+        }
+        return this.inferFromDefaultValue(defaultValueNode) ?? 'string';
+      }
     }
   }
 
-  private inferGeneric(refNode: Node, numFns: Set<string>, boolFns: Set<string>): EnvType {
+  private inferGeneric(
+    refNode: Node,
+    numFns: Set<string>,
+    boolFns: Set<string>,
+    maxDepth = MAX_PARENT_DEPTH
+  ): EnvType {
     let node: Node | null = refNode.parent;
-    for (let depth = 0; depth < MAX_PARENT_DEPTH && node; depth++, node = node.parent) {
+    for (let depth = 0; depth < maxDepth && node; depth++, node = node.parent) {
       const t = node.type;
-      // Check for direct function call wrapping
+
       if (t === 'call_expression' || t === 'method_invocation' || t === 'invocation_expression') {
-        const fnNode = node.childForFieldName('function') || node.childForFieldName('name');
-        if (fnNode) {
-          const fnName = this.extractFunctionName(fnNode);
-          if (fnName && numFns.has(fnName)) {
+        if (t === 'method_invocation') {
+          const objNode = node.childForFieldName('object');
+          const nameNode = node.childForFieldName('name');
+          const methodName = nameNode?.text ?? '';
+          if (JAVA_EQUALS_METHODS.has(methodName)) {
+            if (this.hasBooleanEqualsOperand(node, objNode, refNode)) {
+              return 'boolean';
+            }
+            continue;
+          }
+          const qualified = objNode ? `${objNode.text}.${methodName}` : methodName;
+          if (this.matchesCallSet(qualified, methodName, numFns)) {
             return 'number';
           }
-          if (fnName && boolFns.has(fnName)) {
+          if (this.matchesCallSet(qualified, methodName, boolFns)) {
+            return 'boolean';
+          }
+          continue;
+        }
+
+        const fnNode = node.childForFieldName('function') || node.childForFieldName('name');
+        if (fnNode) {
+          if (t === 'call_expression' && fnNode.type === 'generic_function') {
+            const innerName = this.extractFunctionName(fnNode);
+            if (innerName === 'parse') {
+              const turboType = this.inferRustTurbofishType(fnNode);
+              if (turboType) {
+                return turboType;
+              }
+            }
+          }
+          const qualified = fnNode.text;
+          const unqualified = this.extractFunctionName(fnNode) ?? '';
+          if (this.matchesCallSet(qualified, unqualified, numFns)) {
+            return 'number';
+          }
+          if (this.matchesCallSet(qualified, unqualified, boolFns)) {
             return 'boolean';
           }
         }
       }
-      // Check for comparison with boolean-like values
+
       if (t === 'binary_expression') {
         const op = this.binaryOp(node);
         if (op === '==' || op === '!=' || op === '===' || op === '!==') {
-          return 'boolean';
+          const left = node.childForFieldName('left');
+          const right = node.childForFieldName('right');
+          const other = this.otherOperand(refNode, left, right);
+          if (this.isBooleanLiteralNode(other)) {
+            return 'boolean';
+          }
         }
       }
-      // Check for type cast expressions (e.g., PHP `(int)`, Go type conversion)
+
       if (t === 'cast_expression') {
         const typeNode = node.childForFieldName('type');
         if (typeNode) {
           const typeName = typeNode.text.toLowerCase();
-          if (typeName.includes('int') || typeName.includes('float') || typeName.includes('double') || typeName.includes('long')) {
+          if (
+            typeName.includes('int') ||
+            typeName.includes('float') ||
+            typeName.includes('double') ||
+            typeName.includes('long')
+          ) {
             return 'number';
           }
           if (typeName.includes('bool') || typeName.includes('boolean')) {
@@ -116,12 +195,75 @@ export class TypeInferenceEngine {
     return 'string';
   }
 
+  private matchesCallSet(qualified: string, unqualified: string, set: Set<string>): boolean {
+    if (set.size === 0) {
+      return false;
+    }
+    if ((qualified && set.has(qualified)) || (unqualified && set.has(unqualified))) {
+      return true;
+    }
+    if (qualified.includes('.')) {
+      const lastTwo = qualified.split('.').slice(-2).join('.');
+      if (set.has(lastTwo)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private hasBooleanEqualsOperand(
+    invocation: Node,
+    objNode: Node | null,
+    refNode: Node
+  ): boolean {
+    if (objNode && !this.contains(objNode, refNode) && this.isBooleanLiteralNode(objNode)) {
+      return true;
+    }
+    const args = invocation.childForFieldName('arguments');
+    if (args) {
+      for (const child of args.namedChildren) {
+        if (child && !this.contains(child, refNode) && this.isBooleanLiteralNode(child)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private inferRustTurbofishType(genericFn: Node): EnvType | null {
+    const typeArgs = genericFn.childForFieldName('type_arguments');
+    if (!typeArgs) {
+      return null;
+    }
+    const first = typeArgs.namedChildren[0];
+    const targetType = (first ? first.text : typeArgs.text.replace(/^<|>$/g, '')).trim();
+    if (targetType === 'bool') {
+      return 'boolean';
+    }
+    if (RUST_NUMERIC_PRIMITIVES.has(targetType)) {
+      return 'number';
+    }
+    return 'string';
+  }
+
   private extractFunctionName(fnNode: Node): string | null {
+    if (fnNode.type === 'generic_function') {
+      const inner = fnNode.childForFieldName('function');
+      return inner ? this.extractFunctionName(inner) : null;
+    }
     if (fnNode.type === 'identifier') {
       return fnNode.text;
     }
-    if (fnNode.type === 'selector_expression' || fnNode.type === 'member_expression' || fnNode.type === 'member_access_expression') {
-      const field = fnNode.childForFieldName('field') || fnNode.childForFieldName('property') || fnNode.childForFieldName('name');
+    if (
+      fnNode.type === 'field_expression' ||
+      fnNode.type === 'selector_expression' ||
+      fnNode.type === 'member_expression' ||
+      fnNode.type === 'member_access_expression'
+    ) {
+      const field =
+        fnNode.childForFieldName('field') ||
+        fnNode.childForFieldName('property') ||
+        fnNode.childForFieldName('name');
       return field ? field.text : null;
     }
     if (fnNode.type === 'scoped_identifier' || fnNode.type === 'qualified_identifier') {
@@ -144,7 +286,12 @@ export class TypeInferenceEngine {
       if (t === 'binary') {
         const op = this.binaryOp(node);
         if (op === '==' || op === '!=') {
-          return 'boolean';
+          const left = node.childForFieldName('left');
+          const right = node.childForFieldName('right');
+          const other = this.otherOperand(refNode, left, right);
+          if (this.isBooleanLiteralNode(other)) {
+            return 'boolean';
+          }
         }
       }
     }
@@ -180,11 +327,12 @@ export class TypeInferenceEngine {
       const t = node.type;
       if (t === 'call_expression') {
         const callee = node.childForFieldName('function');
-        const name = callee ? callee.text : '';
-        if (NUMBER_FN_JS.has(name)) {
+        const fullName = callee ? callee.text : '';
+        const memberName = callee ? this.extractFunctionName(callee) ?? '' : '';
+        if (NUMBER_FN_JS.has(fullName) || NUMBER_FN_JS.has(memberName)) {
           return 'number';
         }
-        if (BOOLEAN_FN_JS.has(name)) {
+        if (BOOLEAN_FN_JS.has(fullName) || BOOLEAN_FN_JS.has(memberName)) {
           return 'boolean';
         }
         continue;
@@ -194,29 +342,24 @@ export class TypeInferenceEngine {
         if (op === '+') {
           return 'number';
         }
-        if (op === '!') {
-          return 'boolean';
-        }
         continue;
       }
       if (t === 'binary_expression') {
         const op = this.binaryOp(node);
+        const left = node.childForFieldName('left');
+        const right = node.childForFieldName('right');
         if (op === '===' || op === '!==' || op === '==' || op === '!=') {
-          const left = node.childForFieldName('left');
-          const right = node.childForFieldName('right');
           const other = this.otherOperand(refNode, left, right);
-          if (other && BOOLEAN_LITERAL_JS.has(other.text)) {
+          if (this.isBooleanLiteralNode(other)) {
             return 'boolean';
           }
-        }
-        continue;
-      }
-      if (t === 'ternary_expression') {
-        const consequence = node.childForFieldName('consequence');
-        const alternative = node.childForFieldName('alternative');
-        const sameType = this.bothLiteralsSameType(consequence, alternative);
-        if (sameType) {
-          return sameType;
+        } else if (op === '||' || op === '??') {
+          if (left && right && this.contains(left, refNode)) {
+            const litType = this.literalType(right);
+            if (litType === 'number' || litType === 'boolean') {
+              return litType;
+            }
+          }
         }
         continue;
       }
@@ -240,8 +383,8 @@ export class TypeInferenceEngine {
         continue;
       }
       if (t === 'comparison_operator') {
-        const literal = this.pythonComparisonLiteral(node, refNode);
-        if (literal && BOOLEAN_LITERAL_PY.has(literal)) {
+        const other = this.pythonComparisonOther(node, refNode);
+        if (this.isBooleanLiteralNode(other)) {
           return 'boolean';
         }
         continue;
@@ -261,21 +404,63 @@ export class TypeInferenceEngine {
     if (!node) {
       return null;
     }
-    const t = node.type;
+    let target: Node | null = node;
+    if (target.type === 'argument') {
+      const named = target.namedChildren;
+      target = named.length > 0 ? named[named.length - 1] : null;
+    } else if (target.type === 'assignment_pattern') {
+      target = target.childForFieldName('right');
+    }
+    if (!target) {
+      return null;
+    }
+    const t = target.type;
     if (t === 'integer' || t === 'float' || t === 'number') {
       return 'number';
     }
-    if (t === 'true' || t === 'false' || t === 'True' || t === 'False' || t === 'TRUE' || t === 'FALSE' || t === 'boolean') {
+    if (
+      t === 'true' ||
+      t === 'false' ||
+      t === 'True' ||
+      t === 'False' ||
+      t === 'TRUE' ||
+      t === 'FALSE' ||
+      t === 'boolean'
+    ) {
       return 'boolean';
     }
-    if (t === 'string' || t === 'string_literal' || t === 'interpreted_string_literal' || t === 'simple_symbol') {
-      const text = node.text;
-      if (BOOLEAN_LITERAL_JS.has(text) || BOOLEAN_LITERAL_PY.has(text)) {
+    if (
+      t === 'string' ||
+      t === 'string_literal' ||
+      t === 'encapsed_string' ||
+      t === 'interpreted_string_literal' ||
+      t === 'raw_string_literal' ||
+      t === 'simple_symbol'
+    ) {
+      if (this.isBooleanLiteralNode(target)) {
         return 'boolean';
       }
       return 'string';
     }
     return null;
+  }
+
+  private isBooleanLiteralNode(node: Node | null): boolean {
+    if (!node) {
+      return false;
+    }
+    const raw = node.text.trim();
+    if (/^(true|false)$/i.test(raw)) {
+      return true;
+    }
+    if (raw.length >= 2) {
+      const last = raw.charAt(raw.length - 1);
+      if (last === '"' || last === "'" || last === '`' || raw.startsWith('r#')) {
+        const unquoted = stripStringQuotes(raw).trim();
+        return /^(true|false)$/i.test(unquoted);
+      }
+    }
+    return false;
   }
 
   private unaryOp(node: Node): string | null {
@@ -317,18 +502,6 @@ export class TypeInferenceEngine {
     return inner.startIndex >= outer.startIndex && inner.endIndex <= outer.endIndex;
   }
 
-  private bothLiteralsSameType(a: Node | null, b: Node | null): EnvType | null {
-    if (!a || !b) {
-      return null;
-    }
-    const ta = this.literalType(a);
-    const tb = this.literalType(b);
-    if (ta && tb && ta === tb) {
-      return ta;
-    }
-    return null;
-  }
-
   private literalType(node: Node): EnvType | null {
     const t = node.type;
     if (t === 'number') {
@@ -343,7 +516,7 @@ export class TypeInferenceEngine {
     return null;
   }
 
-  private pythonComparisonLiteral(cmp: Node, ref: Node): string | null {
+  private pythonComparisonOther(cmp: Node, ref: Node): Node | null {
     for (const child of cmp.namedChildren) {
       if (!child) {
         continue;
@@ -353,7 +526,7 @@ export class TypeInferenceEngine {
       }
       const t = child.type;
       if (t === 'string' || t === 'true' || t === 'false' || t === 'True' || t === 'False') {
-        return child.text;
+        return child;
       }
     }
     return null;

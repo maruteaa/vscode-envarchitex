@@ -1,24 +1,36 @@
 import * as vscode from 'vscode';
-import * as path from 'node:path';
 import { EnvReferenceScanner } from '../detection/EnvReferenceScanner.js';
+import { TypeInferenceEngine, type EnvType } from '../detection/TypeInferenceEngine.js';
 import { EnvWorkspace } from '../env/EnvWorkspace.js';
 import { EnvExampleWriter, type VariableToAdd } from '../env/EnvExampleWriter.js';
 import { EnvFileParser } from '../env/EnvFileParser.js';
 import type { Settings } from '../config/Settings.js';
-import type { EnvType } from '../detection/TypeInferenceEngine.js';
+import type { FileFilter } from '../config/FileFilter.js';
 
 const TYPE_COMMENT_RE = /^#\s*type:\s*(string|number|boolean)\b/;
-
 const DEBOUNCE_MS = 300;
 
 interface PendingHint {
+  folderFs: string;
   uri: vscode.Uri;
-  keys: string[];
+  targetBasename: string;
+  vars: VariableToAdd[];
+}
+
+export interface SyncSourceInput {
+  uri: vscode.Uri;
+  languageId: string;
+  text?: string;
+  document?: vscode.TextDocument;
+}
+
+interface SummaryWrite {
+  target: string;
+  count: number;
 }
 
 export class AutoSyncCoordinator implements vscode.Disposable {
   private readonly debounceTimers = new Map<string, NodeJS.Timeout>();
-  private readonly mutexes = new Map<string, Promise<void>>();
   private readonly pendingHints = new Map<string, PendingHint>();
   private readonly statusBar: vscode.StatusBarItem;
 
@@ -27,6 +39,8 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     private readonly workspace: EnvWorkspace,
     private readonly writer: EnvExampleWriter,
     private readonly envFileParser: EnvFileParser,
+    private readonly fileFilter: FileFilter,
+    private readonly inference: TypeInferenceEngine,
     private readonly settings: Settings,
     private readonly output: vscode.OutputChannel
   ) {
@@ -36,21 +50,19 @@ export class AutoSyncCoordinator implements vscode.Disposable {
   }
 
   onDidSave(document: vscode.TextDocument): void {
-    const base = path.basename(document.uri.fsPath);
-    const folder = this.workspace.folderFor(document.uri);
-    if (!folder) {
-      return;
-    }
+    const resolved = this.workspace.resolveTracked(document.uri);
+    if (resolved) {
+      const sourcesForThisTarget = this.workspace.getSourcesForTarget(resolved.entry);
+      if (sourcesForThisTarget.length > 0) {
+        this.onDidSaveTarget(document, resolved.folder, resolved.entry, sourcesForThisTarget);
+        return;
+      }
 
-    const sourcesForThisTarget = this.workspace.getSourcesForTarget(base);
-    if (sourcesForThisTarget.length > 0) {
-      this.onDidSaveTarget(document, folder, base, sourcesForThisTarget);
-      return;
-    }
-
-    const targetsForThisSource = this.workspace.getTargetsForSource(base);
-    if (targetsForThisSource.length > 0) {
-      this.onDidSaveSource(document, folder, base, targetsForThisSource);
+      const targetsForThisSource = this.workspace.getTargetsForSource(resolved.entry);
+      if (targetsForThisSource.length > 0) {
+        this.onDidSaveSource(document, resolved.folder, resolved.entry, targetsForThisSource);
+        return;
+      }
       return;
     }
 
@@ -60,9 +72,11 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       );
       return;
     }
-    if (!this.settings.enabledLanguages.includes(document.languageId)) {
+
+    const eligibility = this.fileFilter.isEligibleDocument(document);
+    if (!eligibility.ok) {
       this.output.appendLine(
-        `[sync] skip ${vscode.workspace.asRelativePath(document.uri)}: language '${document.languageId}' disabled`
+        `[sync] skip ${vscode.workspace.asRelativePath(document.uri)}: ${eligibility.reason}`
       );
       return;
     }
@@ -74,7 +88,9 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     }
     const t = setTimeout(() => {
       this.debounceTimers.delete(key);
-      void this.runSyncForDocument(document);
+      if (!document.isClosed) {
+        void this.runSyncForDocument(document);
+      }
     }, DEBOUNCE_MS);
     this.debounceTimers.set(key, t);
   }
@@ -85,24 +101,56 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     targetBasename: string,
     sources: string[]
   ): void {
-    if (this.settings.syncEnvFromExampleMode !== 'auto') {
+    const key = document.uri.toString();
+    const hasPending = this.pendingHints.has(key);
+    if (!hasPending && this.settings.syncEnvFromExampleMode !== 'auto') {
       this.output.appendLine(
         `[sync-env] skip ${vscode.workspace.asRelativePath(document.uri)}: syncEnvFromExample='manual'`
       );
       return;
     }
-    const key = document.uri.toString();
+
     const existing = this.debounceTimers.get(key);
     if (existing) {
       clearTimeout(existing);
     }
     const t = setTimeout(() => {
       this.debounceTimers.delete(key);
-      for (const source of sources) {
-        void this.runSyncSourceFromTarget(folder, source, targetBasename);
-      }
+      void this.flushPendingAndSyncTarget(document, folder, targetBasename, sources);
     }, DEBOUNCE_MS);
     this.debounceTimers.set(key, t);
+  }
+
+  private async flushPendingAndSyncTarget(
+    document: vscode.TextDocument,
+    folder: vscode.WorkspaceFolder,
+    targetBasename: string,
+    sources: string[]
+  ): Promise<void> {
+    const uriKey = document.uri.toString();
+    const pending = this.pendingHints.get(uriKey);
+    if (pending && !document.isDirty) {
+      const result = await this.writer.append(document.uri, pending.vars);
+      this.workspace.setKeys(folder.uri.fsPath, targetBasename, result.allKeys);
+      this.clearPendingHint(document.uri);
+      if (result.added.length > 0 && this.settings.notifyOnSync !== 'off') {
+        this.notifyText(
+          vscode.workspace.asRelativePath(document.uri),
+          targetBasename,
+          result.added
+        );
+      }
+    }
+
+    if (this.settings.syncEnvFromExampleMode !== 'auto') {
+      return;
+    }
+
+    const summaryWrites: SummaryWrite[] = [];
+    for (const source of sources) {
+      await this.runSyncSourceFromTarget(folder, source, targetBasename, summaryWrites);
+    }
+    this.emitSummaryIfNeeded(summaryWrites);
   }
 
   private onDidSaveSource(
@@ -130,74 +178,158 @@ export class AutoSyncCoordinator implements vscode.Disposable {
   }
 
   async runSyncForDocument(document: vscode.TextDocument): Promise<void> {
-    const folder = this.workspace.folderFor(document.uri);
-    if (!folder) {
-      return;
-    }
-
-    const { references } = await this.scanner.scanDocument(
-      document,
-      this.settings.typeInferenceEnabled
-    );
-    this.output.appendLine(
-      `[sync] ${vscode.workspace.asRelativePath(document.uri)}: ${references.length} ref(s)`
-    );
-
-    for (const mapping of this.workspace.getMappings()) {
-      for (const target of mapping.targets) {
-        const missing: VariableToAdd[] = [];
-        const seen = new Set<string>();
-        for (const ref of references) {
-          if (seen.has(ref.key)) {
-            continue;
-          }
-          seen.add(ref.key);
-          if (!this.workspace.hasKeyInFile(folder.uri.fsPath, target, ref.key)) {
-            missing.push({
-              key: ref.key,
-              type: ref.inferredType
-            });
-          }
-        }
-        if (missing.length === 0) {
-          this.clearPendingHint(folder.uri.fsPath);
-          continue;
-        }
-
-        const targetUri = this.workspace.getFileUri(folder.uri.fsPath, target);
-        if (this.isDocDirty(targetUri)) {
-          this.output.appendLine(
-            `[sync] defer: ${target} for '${folder.name}' is open with unsaved changes`
-          );
-          this.setPendingHint(folder.uri.fsPath, targetUri, missing.map((m) => m.key));
-          continue;
-        }
-
-        await this.withMutex(targetUri, async () => {
-          const result = await this.writer.append(targetUri, missing);
-          if (result.added.length > 0) {
-            this.notify(document.uri, target, result.added);
-          }
-        });
-        this.clearPendingHint(folder.uri.fsPath);
-
-        if (this.settings.syncEnvFromExampleMode === 'auto') {
-          await this.runSyncSourceFromTarget(folder, mapping.source, target);
-        }
+    await this.runSyncBatch([
+      {
+        uri: document.uri,
+        languageId: document.languageId,
+        document
       }
-    }
+    ]);
   }
 
   async runSyncForWorkspace(documents: vscode.TextDocument[]): Promise<void> {
-    for (const doc of documents) {
-      await this.runSyncForDocument(doc);
+    await this.runSyncBatch(
+      documents.map((d) => ({
+        uri: d.uri,
+        languageId: d.languageId,
+        document: d
+      }))
+    );
+  }
+
+  async runSyncBatch(
+    inputs: SyncSourceInput[],
+    token?: vscode.CancellationToken
+  ): Promise<void> {
+    const byFolder = new Map<string, { folder: vscode.WorkspaceFolder; items: SyncSourceInput[] }>();
+
+    for (const input of inputs) {
+      if (token?.isCancellationRequested) {
+        return;
+      }
+      if (input.document) {
+        const elig = this.fileFilter.isEligibleDocument(input.document);
+        if (!elig.ok) {
+          continue;
+        }
+        let bucket = byFolder.get(elig.folder.uri.fsPath);
+        if (!bucket) {
+          bucket = { folder: elig.folder, items: [] };
+          byFolder.set(elig.folder.uri.fsPath, bucket);
+        }
+        bucket.items.push(input);
+      } else {
+        const elig = this.fileFilter.isEligibleUri(input.uri, input.languageId);
+        if (!elig.ok || input.text === undefined) {
+          continue;
+        }
+        if (this.fileFilter.exceedsMaxBytes(input.text).exceeded) {
+          this.output.appendLine(
+            `[sync] skip ${vscode.workspace.asRelativePath(input.uri)}: exceeds maxFileBytes`
+          );
+          continue;
+        }
+        let bucket = byFolder.get(elig.folder.uri.fsPath);
+        if (!bucket) {
+          bucket = { folder: elig.folder, items: [] };
+          byFolder.set(elig.folder.uri.fsPath, bucket);
+        }
+        bucket.items.push(input);
+      }
     }
+
+    const summaryWrites: SummaryWrite[] = [];
+
+    for (const { folder, items } of byFolder.values()) {
+      if (token?.isCancellationRequested) {
+        return;
+      }
+
+      const aggregated = new Map<string, EnvType>();
+      const orderedKeys: string[] = [];
+
+      for (const item of items) {
+        if (token?.isCancellationRequested) {
+          return;
+        }
+        const scanResult = item.document
+          ? await this.scanner.scanDocument(item.document, this.settings.typeInferenceEnabled)
+          : await this.scanner.scanText(
+              item.text!,
+              item.languageId,
+              item.uri,
+              this.settings.typeInferenceEnabled
+            );
+
+        for (const ref of scanResult.references) {
+          if (!aggregated.has(ref.key)) {
+            orderedKeys.push(ref.key);
+          }
+          aggregated.set(ref.key, this.inference.aggregate(aggregated.get(ref.key), ref.inferredType));
+        }
+      }
+
+      const sourceLabel =
+        items.length === 1
+          ? vscode.workspace.asRelativePath(items[0].uri)
+          : `${items.length} file(s) in ${folder.name}`;
+
+      this.output.appendLine(
+        `[sync] ${sourceLabel}: ${orderedKeys.length} unique key(s)`
+      );
+
+      for (const mapping of this.workspace.getMappings()) {
+        for (const target of mapping.targets) {
+          const targetUri = this.workspace.getFileUri(folder.uri.fsPath, target);
+          const missing: VariableToAdd[] = [];
+          for (const key of orderedKeys) {
+            if (!this.workspace.hasKeyInFile(folder.uri.fsPath, target, key)) {
+              missing.push({
+                key,
+                type: aggregated.get(key) ?? 'string'
+              });
+            }
+          }
+
+          if (missing.length === 0) {
+            continue;
+          }
+
+          if (this.isDocDirty(targetUri)) {
+            this.output.appendLine(
+              `[sync] defer: ${target} for '${folder.name}' is open with unsaved changes`
+            );
+            this.setPendingHint(folder.uri.fsPath, targetUri, target, missing);
+            continue;
+          }
+
+          const result = await this.writer.append(targetUri, missing);
+          this.workspace.setKeys(folder.uri.fsPath, target, result.allKeys);
+          this.clearPendingHint(targetUri);
+
+          if (result.added.length > 0) {
+            if (this.settings.notifyOnSync === 'summary') {
+              summaryWrites.push({ target, count: result.added.length });
+            } else if (this.settings.notifyOnSync === 'always') {
+              this.notifyText(sourceLabel, target, result.added);
+            }
+          }
+
+          if (this.settings.syncEnvFromExampleMode === 'auto') {
+            await this.runSyncSourceFromTarget(folder, mapping.source, target, summaryWrites);
+          }
+        }
+      }
+    }
+
+    this.emitSummaryIfNeeded(summaryWrites);
   }
 
   async runSyncSourceFromTarget(
     folder: vscode.WorkspaceFolder,
     sourceBasename: string,
-    targetBasename: string
+    targetBasename: string,
+    summaryCollector?: SummaryWrite[]
   ): Promise<void> {
     const targetUri = this.workspace.getFileUri(folder.uri.fsPath, targetBasename);
     let text: string;
@@ -236,12 +368,16 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       );
       return;
     }
-    await this.withMutex(sourceUri, async () => {
-      const result = await this.writer.append(sourceUri, vars);
-      if (result.added.length > 0) {
+
+    const result = await this.writer.append(sourceUri, vars);
+    this.workspace.setKeys(folder.uri.fsPath, sourceBasename, result.allKeys);
+    if (result.added.length > 0) {
+      if (summaryCollector && this.settings.notifyOnSync === 'summary') {
+        summaryCollector.push({ target: sourceBasename, count: result.added.length });
+      } else if (this.settings.notifyOnSync !== 'off') {
         this.notify(targetUri, sourceBasename, result.added);
       }
-    });
+    }
   }
 
   async runSyncTargetsFromSource(
@@ -260,6 +396,8 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     }
 
     const parsed = this.envFileParser.parse(text);
+    const summaryWrites: SummaryWrite[] = [];
+
     for (const targetBasename of targetBasenames) {
       const vars: VariableToAdd[] = [];
       const seen = new Set<string>();
@@ -276,26 +414,33 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       this.output.appendLine(
         `[sync-example] '${folder.name}': ${vars.length} key(s) missing from ${targetBasename}`
       );
+      const targetUri = this.workspace.getFileUri(folder.uri.fsPath, targetBasename);
       if (vars.length === 0) {
+        this.clearPendingHint(targetUri);
         continue;
       }
 
-      const targetUri = this.workspace.getFileUri(folder.uri.fsPath, targetBasename);
       if (this.isDocDirty(targetUri)) {
         this.output.appendLine(
           `[sync-example] defer: ${targetBasename} for '${folder.name}' is open with unsaved changes`
         );
-        this.setPendingHint(folder.uri.fsPath, targetUri, vars.map((v) => v.key));
+        this.setPendingHint(folder.uri.fsPath, targetUri, targetBasename, vars);
         continue;
       }
-      await this.withMutex(targetUri, async () => {
-        const result = await this.writer.append(targetUri, vars);
-        if (result.added.length > 0) {
+
+      const result = await this.writer.append(targetUri, vars);
+      this.workspace.setKeys(folder.uri.fsPath, targetBasename, result.allKeys);
+      this.clearPendingHint(targetUri);
+      if (result.added.length > 0) {
+        if (this.settings.notifyOnSync === 'summary') {
+          summaryWrites.push({ target: targetBasename, count: result.added.length });
+        } else if (this.settings.notifyOnSync === 'always') {
           this.notify(sourceUri, targetBasename, result.added);
         }
-      });
-      this.clearPendingHint(folder.uri.fsPath);
+      }
     }
+
+    this.emitSummaryIfNeeded(summaryWrites);
   }
 
   private parseTypeFromInline(comment: string | null): EnvType {
@@ -334,15 +479,28 @@ export class AutoSyncCoordinator implements vscode.Disposable {
   }
 
   private notify(sourceUri: vscode.Uri, target: string, added: string[]): void {
-    const mode = this.settings.notifyOnSync;
-    if (mode === 'off') {
+    this.notifyText(vscode.workspace.asRelativePath(sourceUri), target, added);
+  }
+
+  private notifyText(sourceLabel: string, target: string, added: string[]): void {
+    if (this.settings.notifyOnSync === 'off') {
       return;
     }
     const display = added.slice(0, 5).map((k) => `'${k}'`).join(', ');
     const extra = added.length > 5 ? ` (+${added.length - 5} more)` : '';
-    const source = vscode.workspace.asRelativePath(sourceUri);
-    const message = `EnvArchitex: Added ${added.length} variable(s) to ${target} from ${source}: ${display}${extra}`;
+    const message = `EnvArchitex: Added ${added.length} variable(s) to ${target} from ${sourceLabel}: ${display}${extra}`;
     void vscode.window.showInformationMessage(message);
+  }
+
+  private emitSummaryIfNeeded(summaryWrites: SummaryWrite[]): void {
+    if (this.settings.notifyOnSync !== 'summary' || summaryWrites.length === 0) {
+      return;
+    }
+    const total = summaryWrites.reduce((acc, w) => acc + w.count, 0);
+    const targets = [...new Set(summaryWrites.map((w) => w.target))].join(', ');
+    void vscode.window.showInformationMessage(
+      `EnvArchitex: Added ${total} variable(s) across ${summaryWrites.length} file write(s) (${targets}).`
+    );
   }
 
   private isDocDirty(uri: vscode.Uri): boolean {
@@ -354,13 +512,38 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     return false;
   }
 
-  private setPendingHint(folderFs: string, uri: vscode.Uri, keys: string[]): void {
-    this.pendingHints.set(folderFs, { uri, keys });
+  private setPendingHint(
+    folderFs: string,
+    uri: vscode.Uri,
+    targetBasename: string,
+    vars: VariableToAdd[]
+  ): void {
+    const key = uri.toString();
+    const existing = this.pendingHints.get(key);
+    const merged = new Map<string, VariableToAdd>();
+    if (existing) {
+      for (const v of existing.vars) {
+        merged.set(v.key, v);
+      }
+    }
+    for (const v of vars) {
+      const prev = merged.get(v.key);
+      merged.set(v.key, {
+        key: v.key,
+        type: this.inference.aggregate(prev?.type, v.type)
+      });
+    }
+    this.pendingHints.set(key, {
+      folderFs,
+      uri,
+      targetBasename,
+      vars: [...merged.values()]
+    });
     this.updateStatusBar();
   }
 
-  private clearPendingHint(folderFs: string): void {
-    if (this.pendingHints.delete(folderFs)) {
+  private clearPendingHint(uri: vscode.Uri): void {
+    if (this.pendingHints.delete(uri.toString())) {
       this.updateStatusBar();
     }
   }
@@ -370,34 +553,16 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       this.statusBar.hide();
       return;
     }
-    const totalKeys = [...this.pendingHints.values()].reduce((n, p) => n + p.keys.length, 0);
-    const sample = [...this.pendingHints.values()][0].keys.slice(0, 3).join(', ');
+    const hints = [...this.pendingHints.values()];
+    const totalKeys = hints.reduce((n, p) => n + p.vars.length, 0);
+    const sample = hints[0].vars
+      .slice(0, 3)
+      .map((v) => v.key)
+      .join(', ');
     this.statusBar.text = `$(warning) EnvArchitex: ${totalKeys} pending (${sample}…) — save target file`;
-    this.statusBar.tooltip = 'EnvArchitex has new variables to sync, but target file has unsaved changes.';
+    this.statusBar.tooltip =
+      'EnvArchitex has new variables to sync, but target file has unsaved changes.';
     this.statusBar.show();
-  }
-
-  private async withMutex(uri: vscode.Uri, fn: () => Promise<void>): Promise<void> {
-    const key = uri.toString();
-    const prev = this.mutexes.get(key) ?? Promise.resolve();
-    let release: () => void = () => { };
-    const next = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    this.mutexes.set(key, prev.then(() => next));
-    try {
-      await prev;
-      await fn();
-    } finally {
-      release();
-      if (this.mutexes.get(key) && (await this.isHead(key))) {
-        this.mutexes.delete(key);
-      }
-    }
-  }
-
-  private async isHead(_key: string): Promise<boolean> {
-    return true;
   }
 
   dispose(): void {
@@ -405,6 +570,7 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       clearTimeout(t);
     }
     this.debounceTimers.clear();
+    this.pendingHints.clear();
     this.statusBar.dispose();
   }
 }

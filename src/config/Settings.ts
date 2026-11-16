@@ -5,6 +5,22 @@ export type ExampleSeverity = 'warning' | 'off';
 export type LocalSeverity = 'info' | 'off';
 export type NotifyMode = 'always' | 'summary' | 'off';
 
+export const ALL_SUPPORTED_LANGUAGES = [
+  'javascript',
+  'javascriptreact',
+  'typescript',
+  'typescriptreact',
+  'python',
+  'rust',
+  'php',
+  'go',
+  'ruby',
+  'java',
+  'csharp',
+  'c',
+  'cpp'
+] as const;
+
 export interface SyncMapping {
   source: string;
   targets: string[];
@@ -68,24 +84,7 @@ export class Settings implements vscode.Disposable {
   }
 
   get enabledLanguages(): string[] {
-    return this.cfg.get<string[]>(
-      'languages.enabled',
-      [
-        'javascript',
-        'javascriptreact',
-        'typescript',
-        'typescriptreact',
-        'python',
-        'rust',
-        'php',
-        'go',
-        'ruby',
-        'java',
-        'csharp',
-        'c',
-        'cpp'
-      ]
-    );
+    return this.cfg.get<string[]>('languages.enabled', [...ALL_SUPPORTED_LANGUAGES]);
   }
 
   get typeInferenceEnabled(): boolean {
@@ -123,7 +122,11 @@ export class Settings implements vscode.Disposable {
   }
 
   async setSyncMode(mode: SyncMode): Promise<void> {
-    await this.cfg.update('syncMode', mode, vscode.ConfigurationTarget.Workspace);
+    const hasWorkspace = (vscode.workspace.workspaceFolders?.length ?? 0) > 0;
+    const target = hasWorkspace
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+    await this.cfg.update('syncMode', mode, target);
   }
 
   dispose(): void {
