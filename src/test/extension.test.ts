@@ -103,6 +103,47 @@ suite('EnvFileParser', () => {
     const parsed2 = parser.parse(mixedMiddleLf);
     assert.deepStrictEqual([...parser.keysOf(parsed2)].sort(), ['A', 'B', 'C']);
   });
+
+  test('F-02: tracks multi-line quoted values without leaking base64 lines as keys', () => {
+    const pemEnv = [
+      'PRIVATE_KEY="-----BEGIN KEY-----',
+      'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj=',
+      '-----END KEY-----"',
+      'NEXT_KEY=123'
+    ].join('\n') + '\n';
+    const parsed = parser.parse(pemEnv);
+    assert.deepStrictEqual([...parser.keysOf(parsed)].sort(), ['NEXT_KEY', 'PRIVATE_KEY']);
+    assert.strictEqual(parser.serialize(parsed), pemEnv);
+  });
+
+  test('F-02: rejects empty/invalid keys, parses indented export, and treats single-quote backslashes literally', () => {
+    const src = [
+      '=emptykey',
+      'not a valid key=123',
+      '  export INDENTED=1',
+      "WIN_PATH='C:\\dir\\' # comment"
+    ].join('\n') + '\n';
+    const parsed = parser.parse(src);
+    assert.deepStrictEqual([...parser.keysOf(parsed)].sort(), ['INDENTED', 'WIN_PATH']);
+
+    const indented = parsed.lines[2];
+    assert.strictEqual(indented.kind, 'kv');
+    if (indented.kind === 'kv') {
+      assert.strictEqual(indented.key, 'INDENTED');
+      assert.strictEqual(indented.exported, true);
+    }
+
+    const winPath = parsed.lines[3];
+    assert.strictEqual(winPath.kind, 'kv');
+    if (winPath.kind === 'kv') {
+      assert.strictEqual(winPath.rawValue, "'C:\\dir\\'");
+      assert.strictEqual(winPath.inlineComment, '# comment');
+    }
+    assert.strictEqual(
+      parser.serialize(parser.parse("WIN_PATH='C:\\dir\\' # comment\n")),
+      "WIN_PATH='C:\\dir\\' # comment\n"
+    );
+  });
 });
 
 suite('isValidEnvKey', () => {
@@ -188,6 +229,32 @@ suite('globMatcher (B-23)', () => {
     assert.strictEqual(compileGlobs(['**/*.{test,spec}.ts'], true)(abs, rel), true);
     assert.strictEqual(compileGlobs(['**/Generated/**'], true)(abs, rel), true);
     assert.strictEqual(compileGlobs(['src/**/test.ts'], true)('c:/proj/src/test.ts', 'src/test.ts'), true);
+  });
+
+  test('F-03: translates wildcards inside braces without crashing and escapes unmatched braces', () => {
+    const matcher = compileGlobs(
+      ['{*.test.ts,*.spec.ts}', '{dist/**,build/**}', 'foo/{unclosed', 'bar}'],
+      true
+    );
+    assert.strictEqual(matcher('c:/proj/a.test.ts', 'a.test.ts'), true);
+    assert.strictEqual(matcher('c:/proj/a.spec.ts', 'a.spec.ts'), true);
+    assert.strictEqual(matcher('c:/proj/dist/out.js', 'dist/out.js'), true);
+    assert.strictEqual(matcher('c:/proj/build/out.js', 'build/out.js'), true);
+    assert.strictEqual(matcher('c:/proj/src/app.ts', 'src/app.ts'), false);
+  });
+
+  test('F-04: does not falsely ignore files when a parent directory outside the workspace matches ignore globs', () => {
+    const matcher = compileGlobs(['**/build/**', '**/out/**'], true);
+    assert.strictEqual(
+      matcher('c:/Users/dev/build/myapp/src/index.ts', 'src/index.ts'),
+      false
+    );
+    assert.strictEqual(
+      matcher('c:/Users/dev/build/myapp/build/bundle.js', 'build/bundle.js'),
+      true
+    );
+    const absMatcher = compileGlobs(['c:/special/**'], true);
+    assert.strictEqual(absMatcher('c:/special/file.ts', 'file.ts'), true);
   });
 });
 

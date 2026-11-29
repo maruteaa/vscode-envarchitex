@@ -91,7 +91,10 @@ export class EnvExampleWriter {
       newLines.push(...kvLines);
     } else {
       let insertAt = headerIdx + 1;
-      while (insertAt < newLines.length && newLines[insertAt].kind === 'kv') {
+      while (
+        insertAt < newLines.length &&
+        (newLines[insertAt].kind === 'kv' || newLines[insertAt].kind === 'continuation')
+      ) {
         insertAt++;
       }
       newLines.splice(insertAt, 0, ...kvLines);

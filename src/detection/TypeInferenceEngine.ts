@@ -119,7 +119,12 @@ export class TypeInferenceEngine {
     for (let depth = 0; depth < maxDepth && node; depth++, node = node.parent) {
       const t = node.type;
 
-      if (t === 'call_expression' || t === 'method_invocation' || t === 'invocation_expression') {
+      if (
+        t === 'call_expression' ||
+        t === 'function_call_expression' ||
+        t === 'method_invocation' ||
+        t === 'invocation_expression'
+      ) {
         if (t === 'method_invocation') {
           const objNode = node.childForFieldName('object');
           const nameNode = node.childForFieldName('name');
@@ -266,8 +271,16 @@ export class TypeInferenceEngine {
         fnNode.childForFieldName('name');
       return field ? field.text : null;
     }
-    if (fnNode.type === 'scoped_identifier' || fnNode.type === 'qualified_identifier') {
-      const name = fnNode.childForFieldName('name');
+    if (
+      fnNode.type === 'scoped_identifier' ||
+      fnNode.type === 'qualified_identifier' ||
+      fnNode.type === 'qualified_name'
+    ) {
+      const name =
+        fnNode.childForFieldName('name') ||
+        (fnNode.namedChildren.length > 0
+          ? fnNode.namedChildren[fnNode.namedChildren.length - 1]
+          : null);
       return name ? name.text : null;
     }
     return fnNode.text;

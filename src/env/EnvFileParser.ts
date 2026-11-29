@@ -1,3 +1,5 @@
+import { isValidEnvKey } from '../parsing/queries.js';
+
 export type Quote = '"' | "'" | null;
 
 export type EnvLine =
@@ -11,6 +13,7 @@ export type EnvLine =
       exported: boolean;
       lineNumber: number;
     }
+  | { kind: 'continuation'; text: string; lineNumber: number }
   | { kind: 'comment'; text: string; lineNumber: number }
   | { kind: 'blank'; lineNumber: number };
 
@@ -20,7 +23,7 @@ export interface ParsedEnvFile {
   trailingNewline: boolean;
 }
 
-const EXPORT_PREFIX = /^export\s+/;
+const EXPORT_PREFIX = /^\s*export\s+/;
 
 export class EnvFileParser {
   parse(text: string): ParsedEnvFile {
@@ -33,7 +36,26 @@ export class EnvFileParser {
     const stripped = trailingMatch ? text.slice(0, text.length - trailingMatch[0].length) : text;
 
     const rawLines = text.length === 0 ? [] : stripped.split(/\r?\n/);
-    const lines: EnvLine[] = rawLines.map((line, idx) => this.parseLine(line, idx + 1));
+    const lines: EnvLine[] = [];
+    let openQuote: '"' | "'" | null = null;
+
+    for (let idx = 0; idx < rawLines.length; idx++) {
+      const raw = rawLines[idx];
+      const lineNumber = idx + 1;
+      if (openQuote !== null) {
+        lines.push({ kind: 'continuation', text: raw, lineNumber });
+        if (this.hasClosingQuote(raw, openQuote)) {
+          openQuote = null;
+        }
+        continue;
+      }
+
+      const parsed = this.parseLine(raw, lineNumber);
+      lines.push(parsed.line);
+      if (parsed.unclosedQuote !== null) {
+        openQuote = parsed.unclosedQuote;
+      }
+    }
 
     return { lines, eol, trailingNewline };
   }
@@ -56,13 +78,29 @@ export class EnvFileParser {
     return file.trailingNewline ? body + file.eol : body;
   }
 
-  private parseLine(raw: string, lineNumber: number): EnvLine {
+  private hasClosingQuote(raw: string, quote: '"' | "'"): boolean {
+    let i = 0;
+    while (i < raw.length) {
+      const c = raw.charAt(i);
+      if (quote === '"' && c === '\\' && i + 1 < raw.length) {
+        i += 2;
+        continue;
+      }
+      if (c === quote) {
+        return true;
+      }
+      i++;
+    }
+    return false;
+  }
+
+  private parseLine(raw: string, lineNumber: number): { line: EnvLine; unclosedQuote: '"' | "'" | null } {
     if (raw.trim().length === 0) {
-      return { kind: 'blank', lineNumber };
+      return { line: { kind: 'blank', lineNumber }, unclosedQuote: null };
     }
     const leading = raw.replace(/^\s+/, '');
     if (leading.startsWith('#')) {
-      return { kind: 'comment', text: raw, lineNumber };
+      return { line: { kind: 'comment', text: raw, lineNumber }, unclosedQuote: null };
     }
 
     let exported = false;
@@ -75,23 +113,29 @@ export class EnvFileParser {
 
     const eqIdx = working.indexOf('=');
     if (eqIdx === -1) {
-      return { kind: 'comment', text: raw, lineNumber };
+      return { line: { kind: 'comment', text: raw, lineNumber }, unclosedQuote: null };
     }
 
     const key = working.slice(0, eqIdx).trim();
-    const rest = working.slice(eqIdx + 1);
+    if (!isValidEnvKey(key)) {
+      return { line: { kind: 'comment', text: raw, lineNumber }, unclosedQuote: null };
+    }
 
+    const rest = working.slice(eqIdx + 1);
     const parsed = this.splitValueAndComment(rest);
 
     return {
-      kind: 'kv',
-      key,
-      rawValue: parsed.value,
-      quote: parsed.quote,
-      commentSep: parsed.commentSep,
-      inlineComment: parsed.inlineComment,
-      exported,
-      lineNumber
+      line: {
+        kind: 'kv',
+        key,
+        rawValue: parsed.value,
+        quote: parsed.quote,
+        commentSep: parsed.commentSep,
+        inlineComment: parsed.inlineComment,
+        exported,
+        lineNumber
+      },
+      unclosedQuote: parsed.unclosedQuote
     };
   }
 
@@ -100,6 +144,7 @@ export class EnvFileParser {
     quote: Quote;
     commentSep: string;
     inlineComment: string | null;
+    unclosedQuote: '"' | "'" | null;
   } {
     let i = 0;
     while (i < rest.length && (rest.charAt(i) === ' ' || rest.charAt(i) === '\t')) {
@@ -109,23 +154,34 @@ export class EnvFileParser {
     const trimmed = rest.slice(i);
 
     if (trimmed.length === 0) {
-      return { value: leading, quote: null, commentSep: '', inlineComment: null };
+      return { value: leading, quote: null, commentSep: '', inlineComment: null, unclosedQuote: null };
     }
 
     const first = trimmed.charAt(0);
     if (first === '"' || first === "'") {
-      const quote: Quote = first;
+      const quote: '"' | "'" = first;
       let j = 1;
+      let closed = false;
       while (j < trimmed.length) {
         const c = trimmed.charAt(j);
-        if (c === '\\' && j + 1 < trimmed.length) {
+        if (quote === '"' && c === '\\' && j + 1 < trimmed.length) {
           j += 2;
           continue;
         }
         if (c === quote) {
+          closed = true;
           break;
         }
         j++;
+      }
+      if (!closed) {
+        return {
+          value: leading + trimmed,
+          quote,
+          commentSep: '',
+          inlineComment: null,
+          unclosedQuote: quote
+        };
       }
       const valueWithQuotes = trimmed.slice(0, j + 1);
       const after = trimmed.slice(j + 1);
@@ -135,14 +191,16 @@ export class EnvFileParser {
           value: leading + valueWithQuotes,
           quote,
           commentSep: after.slice(0, commentIdx),
-          inlineComment: after.slice(commentIdx)
+          inlineComment: after.slice(commentIdx),
+          unclosedQuote: null
         };
       }
       return {
         value: leading + valueWithQuotes + after,
         quote,
         commentSep: '',
-        inlineComment: null
+        inlineComment: null,
+        unclosedQuote: null
       };
     }
 
@@ -151,7 +209,8 @@ export class EnvFileParser {
         value: '',
         quote: null,
         commentSep: leading,
-        inlineComment: trimmed
+        inlineComment: trimmed,
+        unclosedQuote: null
       };
     }
 
@@ -162,11 +221,12 @@ export class EnvFileParser {
         value: leading + valuePart,
         quote: null,
         commentSep: match[1],
-        inlineComment: match[2]
+        inlineComment: match[2],
+        unclosedQuote: null
       };
     }
 
-    return { value: leading + trimmed, quote: null, commentSep: '', inlineComment: null };
+    return { value: leading + trimmed, quote: null, commentSep: '', inlineComment: null, unclosedQuote: null };
   }
 
   private serializeLine(line: EnvLine): string {
@@ -174,6 +234,7 @@ export class EnvFileParser {
       case 'blank':
         return '';
       case 'comment':
+      case 'continuation':
         return line.text;
       case 'kv': {
         const prefix = line.exported ? 'export ' : '';

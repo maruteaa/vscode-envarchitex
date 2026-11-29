@@ -103,7 +103,20 @@ export class ParserManager implements vscode.Disposable {
     if (this.initPromise) {
       return this.initPromise;
     }
-    this.initPromise = Parser.init().catch((err) => {
+    const runtimeWasmPath = path.join(
+      this.context.extensionUri.fsPath,
+      'dist',
+      'resources',
+      'web-tree-sitter.wasm'
+    );
+    this.initPromise = Parser.init({
+      locateFile(scriptName: string, scriptDirectory: string): string {
+        if (scriptName === 'web-tree-sitter.wasm') {
+          return runtimeWasmPath;
+        }
+        return path.join(scriptDirectory, scriptName);
+      }
+    }).catch((err) => {
       this.initPromise = null;
       throw err;
     });

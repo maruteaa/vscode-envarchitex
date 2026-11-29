@@ -127,12 +127,20 @@ const RUST_QUERY = `
 `;
 
 const PHP_QUERY = `
-;; getenv('VAR') or env('VAR') or env('VAR', 'default')
+;; getenv('VAR') or getenv('VAR', $local_only)
 (function_call_expression
-  function: (name) @_fn (#match? @_fn "^(getenv|env)$")
+  function: (name) @_fn_getenv (#eq? @_fn_getenv "getenv")
+  arguments: (arguments
+    .
+    (argument [(string) (encapsed_string)] @var_name_string))) @ref
+
+;; env('VAR') or env('VAR', 'default')
+(function_call_expression
+  function: (name) @_fn_env (#eq? @_fn_env "env")
   arguments: (arguments
     .
     (argument [(string) (encapsed_string)] @var_name_string)
+    .
     (argument)? @default_value)) @ref
 
 ;; $_ENV['VAR'] or $_SERVER['VAR']

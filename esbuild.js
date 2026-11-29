@@ -38,8 +38,29 @@ const copyWasmPlugin = {
         }
         fs.copyFileSync(from, to);
       }
-      console.log(`[copy-wasm] copied ${WASM_GRAMMARS.length} grammar(s) to ${path.relative(__dirname, outDir)}`);
+      const runtimeWasmSrc = path.join(
+        __dirname,
+        'node_modules',
+        'web-tree-sitter',
+        'web-tree-sitter.wasm'
+      );
+      const runtimeWasmDst = path.join(outDir, 'web-tree-sitter.wasm');
+      if (fs.existsSync(runtimeWasmSrc)) {
+        fs.copyFileSync(runtimeWasmSrc, runtimeWasmDst);
+      } else {
+        console.warn(`[copy-wasm] missing runtime wasm: ${runtimeWasmSrc}`);
+      }
+      console.log(`[copy-wasm] copied ${WASM_GRAMMARS.length} grammar(s) + runtime wasm to ${path.relative(__dirname, outDir)}`);
     });
+  }
+};
+
+const cjsTreeSitterPlugin = {
+  name: 'cjs-web-tree-sitter',
+  setup(build) {
+    build.onResolve({ filter: /^web-tree-sitter$/ }, () => ({
+      path: path.join(__dirname, 'node_modules', 'web-tree-sitter', 'web-tree-sitter.cjs')
+    }));
   }
 };
 
@@ -71,10 +92,10 @@ async function main() {
     minify: production,
     sourcemap: !production,
     sourcesContent: false,
-    external: ['vscode', 'web-tree-sitter'],
+    external: ['vscode'],
     outfile: 'dist/extension.js',
     logLevel: 'info',
-    plugins: [copyWasmPlugin, problemMatcherPlugin]
+    plugins: [cjsTreeSitterPlugin, copyWasmPlugin, problemMatcherPlugin]
   });
 
   if (watch) {

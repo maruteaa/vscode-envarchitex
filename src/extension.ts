@@ -3,22 +3,28 @@ import * as path from 'node:path';
 import { ALL_SUPPORTED_LANGUAGES, Settings } from './config/Settings.js';
 import { FileFilter } from './config/FileFilter.js';
 import { ParserManager } from './parsing/ParserManager.js';
-import { TypeInferenceEngine } from './detection/TypeInferenceEngine.js';
-import { EnvReferenceScanner, languageIdForPath } from './detection/EnvReferenceScanner.js';
+import { TypeInferenceEngine, type EnvType } from './detection/TypeInferenceEngine.js';
+import {
+  EnvReferenceScanner,
+  extensionsForLanguages,
+  languageIdForPath
+} from './detection/EnvReferenceScanner.js';
 import { EnvFileParser } from './env/EnvFileParser.js';
 import { EnvExampleWriter } from './env/EnvExampleWriter.js';
 import { EnvWorkspace } from './env/EnvWorkspace.js';
 import { DiagnosticOrchestrator } from './diagnostics/DiagnosticOrchestrator.js';
 import { EnvCodeActionProvider, type AddArgs } from './diagnostics/EnvCodeActionProvider.js';
-import { AutoSyncCoordinator, type SyncSourceInput } from './sync/AutoSyncCoordinator.js';
+import { AutoSyncCoordinator, type AggregatedFolderVars } from './sync/AutoSyncCoordinator.js';
 
 const WORKSPACE_SCAN_CONCURRENCY = 8;
 
-interface ReadSourceFile {
+interface StreamedSourceFile {
   uri: vscode.Uri;
   languageId: string;
   folder: vscode.WorkspaceFolder;
   text: string;
+  mtime?: number;
+  size?: number;
   document?: vscode.TextDocument;
 }
 
@@ -159,78 +165,159 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     vscode.commands.registerCommand('envarchitex.scanWorkspace', async () => {
       output.appendLine('[cmd] envarchitex.scanWorkspace invoked');
-      const scannedCount = await vscode.window.withProgress(
+      const outcome = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
           title: 'EnvArchitex: Scanning workspace',
           cancellable: true
         },
-        async (progress, token) => {
-          const files = await readWorkspaceSourceFiles(fileFilter, settings, output, token);
-          if (token.isCancellationRequested) {
-            return files.length;
-          }
-          let done = 0;
-          for (let i = 0; i < files.length; i += WORKSPACE_SCAN_CONCURRENCY) {
-            if (token.isCancellationRequested) {
-              break;
+        async (progress, token) =>
+          forEachWorkspaceSourceBatch(
+            fileFilter,
+            settings,
+            output,
+            progress,
+            token,
+            async (batch) => {
+              const useInference = settings.typeInferenceEnabled;
+              await Promise.all(
+                batch.map(async (f) => {
+                  if (f.document) {
+                    await orchestrator.refreshDocument(f.document);
+                  } else {
+                    const { references } = await scanner.scanText(
+                      f.text,
+                      f.languageId,
+                      f.uri,
+                      useInference
+                    );
+                    if (f.mtime !== undefined && f.size !== undefined) {
+                      orchestrator.recordClosedScan(
+                        f.uri,
+                        f.mtime,
+                        f.size,
+                        f.languageId,
+                        useInference,
+                        references
+                      );
+                    }
+                    orchestrator.applyDiagnostics(f.uri, f.folder, references, f.languageId);
+                  }
+                })
+              );
             }
-            const batch = files.slice(i, i + WORKSPACE_SCAN_CONCURRENCY);
-            await Promise.all(
-              batch.map(async (f) => {
-                if (f.document) {
-                  await orchestrator.refreshDocument(f.document);
-                } else {
-                  const { references } = await scanner.scanText(
-                    f.text,
-                    f.languageId,
-                    f.uri,
-                    settings.typeInferenceEnabled
-                  );
-                  orchestrator.applyDiagnostics(f.uri, f.folder, references, f.languageId);
-                }
-                done++;
-              })
-            );
-            progress.report({
-              message: `${done}/${files.length} file(s)`,
-              increment: files.length > 0 ? (batch.length / files.length) * 100 : 100
-            });
-          }
-          return done;
-        }
+          )
       );
-      void vscode.window.showInformationMessage(
-        `EnvArchitex: scanned ${scannedCount} workspace file(s).`
-      );
+      if (outcome.cancelled) {
+        void vscode.window.showInformationMessage(
+          `EnvArchitex: workspace scan cancelled after ${outcome.processed} file(s).`
+        );
+      } else {
+        void vscode.window.showInformationMessage(
+          `EnvArchitex: scanned ${outcome.processed} workspace file(s).`
+        );
+      }
     }),
     vscode.commands.registerCommand('envarchitex.syncWorkspace', async () => {
       output.appendLine('[cmd] envarchitex.syncWorkspace invoked');
-      const syncedCount = await vscode.window.withProgress(
+      const outcome = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
           title: 'EnvArchitex: Syncing workspace',
           cancellable: true
         },
         async (progress, token) => {
-          const files = await readWorkspaceSourceFiles(fileFilter, settings, output, token);
-          if (token.isCancellationRequested || files.length === 0) {
-            return 0;
+          const byFolder = new Map<
+            string,
+            {
+              folder: vscode.WorkspaceFolder;
+              orderedKeys: string[];
+              aggregated: Map<string, EnvType>;
+              fileCount: number;
+              firstUri: vscode.Uri;
+            }
+          >();
+
+          const scanOutcome = await forEachWorkspaceSourceBatch(
+            fileFilter,
+            settings,
+            output,
+            progress,
+            token,
+            async (batch) => {
+              const useInference = settings.typeInferenceEnabled;
+              const results = await Promise.all(
+                batch.map((f) =>
+                  f.document
+                    ? scanner.scanDocument(f.document, useInference)
+                    : scanner.scanText(f.text, f.languageId, f.uri, useInference)
+                )
+              );
+
+              for (let idx = 0; idx < batch.length; idx++) {
+                const f = batch[idx];
+                const { references } = results[idx];
+                let bucket = byFolder.get(f.folder.uri.fsPath);
+                if (!bucket) {
+                  bucket = {
+                    folder: f.folder,
+                    orderedKeys: [],
+                    aggregated: new Map(),
+                    fileCount: 0,
+                    firstUri: f.uri
+                  };
+                  byFolder.set(f.folder.uri.fsPath, bucket);
+                }
+                bucket.fileCount++;
+                for (const ref of references) {
+                  if (!bucket.aggregated.has(ref.key)) {
+                    bucket.orderedKeys.push(ref.key);
+                  }
+                  bucket.aggregated.set(
+                    ref.key,
+                    inference.aggregate(bucket.aggregated.get(ref.key), ref.inferredType)
+                  );
+                }
+              }
+            }
+          );
+
+          if (scanOutcome.cancelled) {
+            return { processed: 0, cancelled: true };
           }
-          progress.report({ message: `Syncing ${files.length} file(s)…` });
-          const inputs: SyncSourceInput[] = files.map((f) => ({
-            uri: f.uri,
-            languageId: f.languageId,
-            text: f.text,
-            document: f.document
-          }));
-          await coordinator.runSyncBatch(inputs, token);
-          return files.length;
+          if (scanOutcome.processed === 0) {
+            return { processed: 0, cancelled: false };
+          }
+
+          const folderBatches: AggregatedFolderVars[] = [];
+          for (const bucket of byFolder.values()) {
+            const sourceLabel =
+              bucket.fileCount === 1
+                ? vscode.workspace.asRelativePath(bucket.firstUri)
+                : `${bucket.fileCount} file(s) in ${bucket.folder.name}`;
+            folderBatches.push({
+              folder: bucket.folder,
+              orderedKeys: bucket.orderedKeys,
+              aggregated: bucket.aggregated,
+              sourceLabel
+            });
+          }
+
+          progress.report({ message: 'Writing env files…' });
+          const completed = await coordinator.syncAggregatedFolders(folderBatches, token);
+          return completed
+            ? { processed: scanOutcome.processed, cancelled: false }
+            : { processed: 0, cancelled: true };
         }
       );
-      void vscode.window.showInformationMessage(
-        `EnvArchitex: synced ${syncedCount} workspace file(s).`
-      );
+
+      if (outcome.cancelled) {
+        void vscode.window.showInformationMessage('EnvArchitex: workspace sync cancelled.');
+      } else {
+        void vscode.window.showInformationMessage(
+          `EnvArchitex: synced ${outcome.processed} workspace file(s).`
+        );
+      }
     }),
     vscode.commands.registerCommand('envarchitex.toggleSyncMode', async () => {
       const next = settings.syncMode === 'auto' ? 'manual' : 'auto';
@@ -348,30 +435,40 @@ async function pickWorkspaceFolder(): Promise<vscode.WorkspaceFolder | undefined
   });
 }
 
-async function readWorkspaceSourceFiles(
+async function forEachWorkspaceSourceBatch(
   fileFilter: FileFilter,
   settings: Settings,
   output: vscode.OutputChannel,
-  token?: vscode.CancellationToken
-): Promise<ReadSourceFile[]> {
-  const pattern = '**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,py,rs,php,go,rb,java,cs,cpp,cc,cxx,c,h,hpp,hh,hxx}';
+  progress: vscode.Progress<{ message?: string; increment?: number }>,
+  token: vscode.CancellationToken,
+  onBatch: (files: StreamedSourceFile[]) => Promise<void>
+): Promise<{ processed: number; cancelled: boolean }> {
+  const exts = extensionsForLanguages(settings.enabledLanguages);
+  if (exts.length === 0) {
+    return { processed: 0, cancelled: false };
+  }
+  const pattern = exts.length === 1 ? `**/*.${exts[0]}` : `**/*.{${exts.join(',')}}`;
   const exclude = fileFilter.excludeGlobPattern();
   const uris = await vscode.workspace.findFiles(pattern, exclude, undefined, token);
   output.appendLine(`[workspace] found ${uris.length} source file(s) matching patterns`);
+  if (token.isCancellationRequested) {
+    return { processed: 0, cancelled: true };
+  }
 
   const openByUri = new Map<string, vscode.TextDocument>();
   for (const doc of vscode.workspace.textDocuments) {
     openByUri.set(doc.uri.toString(), doc);
   }
 
-  const out: ReadSourceFile[] = [];
+  let processed = 0;
+  let visited = 0;
   for (let i = 0; i < uris.length; i += WORKSPACE_SCAN_CONCURRENCY) {
-    if (token?.isCancellationRequested) {
-      break;
+    if (token.isCancellationRequested) {
+      return { processed, cancelled: true };
     }
-    const batch = uris.slice(i, i + WORKSPACE_SCAN_CONCURRENCY);
+    const batchUris = uris.slice(i, i + WORKSPACE_SCAN_CONCURRENCY);
     const results = await Promise.all(
-      batch.map(async (uri): Promise<ReadSourceFile | null> => {
+      batchUris.map(async (uri): Promise<StreamedSourceFile | null> => {
         const openDoc = openByUri.get(uri.toString());
         if (openDoc) {
           const elig = fileFilter.isEligibleDocument(openDoc);
@@ -405,23 +502,41 @@ async function readWorkspaceSourceFiles(
             return null;
           }
           const buf = await vscode.workspace.fs.readFile(uri);
-          const text = Buffer.from(buf).toString('utf8');
-          if (fileFilter.exceedsMaxBytes(text).exceeded) {
+          if (buf.byteLength > settings.maxFileBytes) {
             return null;
           }
-          return { uri, languageId, folder: elig.folder, text };
+          const text = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength).toString('utf8');
+          return {
+            uri,
+            languageId,
+            folder: elig.folder,
+            text,
+            mtime: stat.mtime,
+            size: stat.size
+          };
         } catch (err) {
           output.appendLine(`[workspace] failed to read ${uri.fsPath}: ${err}`);
           return null;
         }
       })
     );
-    for (const r of results) {
-      if (r) {
-        out.push(r);
-      }
+
+    if (token.isCancellationRequested) {
+      return { processed, cancelled: true };
     }
+
+    const batchFiles = results.filter((r): r is StreamedSourceFile => r !== null);
+    if (batchFiles.length > 0) {
+      await onBatch(batchFiles);
+      processed += batchFiles.length;
+    }
+
+    visited += batchUris.length;
+    progress.report({
+      message: `${visited}/${uris.length} file(s)`,
+      increment: uris.length > 0 ? (batchUris.length / uris.length) * 100 : 100
+    });
   }
 
-  return out;
+  return { processed, cancelled: token.isCancellationRequested };
 }

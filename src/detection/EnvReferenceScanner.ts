@@ -55,6 +55,17 @@ export function languageIdForPath(fsPath: string): string | null {
   return EXT_TO_LANGUAGE_ID[path.extname(fsPath).toLowerCase()] ?? null;
 }
 
+export function extensionsForLanguages(languages: readonly string[]): string[] {
+  const enabled = new Set(languages);
+  const exts: string[] = [];
+  for (const [ext, langId] of Object.entries(EXT_TO_LANGUAGE_ID)) {
+    if (enabled.has(langId)) {
+      exts.push(ext.slice(1));
+    }
+  }
+  return exts;
+}
+
 export class EnvReferenceScanner {
   private readonly cache = new Map<string, CacheEntry>();
 

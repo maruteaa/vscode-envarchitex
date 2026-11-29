@@ -96,14 +96,31 @@ suite('Queries & TypeInferenceEngine', () => {
   test('B-01: PHP env() default values unwrap (argument) and handle encapsed_string', async () => {
     const matches = await scanSnippet(
       'php',
-      `<?php $a = env('A', true); $b = env('B', 3600); $c = env("C", "true");`
+      `<?php $a = env('A', true); $b = env('B', 3600); $c = env("C", "true"); $d = env('D');`
     );
     assert.deepStrictEqual(
       matches.map((m) => [m.key, m.type]),
       [
         ['A', 'boolean'],
         ['B', 'number'],
-        ['C', 'boolean']
+        ['C', 'boolean'],
+        ['D', 'string']
+      ]
+    );
+  });
+
+  test('F-05 & F-06: PHP intval/floatval/boolval infer types and getenv($name, true) stays string', async () => {
+    const matches = await scanSnippet(
+      'php',
+      `<?php $p = intval(getenv("PORT")); $r = floatval(getenv("RATE")); $f = boolval(getenv("FLAG")); $k = getenv("API_KEY", true);`
+    );
+    assert.deepStrictEqual(
+      matches.map((m) => [m.key, m.type]),
+      [
+        ['PORT', 'number'],
+        ['RATE', 'number'],
+        ['FLAG', 'boolean'],
+        ['API_KEY', 'string']
       ]
     );
   });

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { EnvReferenceScanner } from '../detection/EnvReferenceScanner.js';
 import { TypeInferenceEngine, type EnvType } from '../detection/TypeInferenceEngine.js';
+import { isValidEnvKey } from '../parsing/queries.js';
 import { EnvWorkspace } from '../env/EnvWorkspace.js';
 import { EnvExampleWriter, type VariableToAdd } from '../env/EnvExampleWriter.js';
 import { EnvFileParser } from '../env/EnvFileParser.js';
@@ -22,6 +23,13 @@ export interface SyncSourceInput {
   languageId: string;
   text?: string;
   document?: vscode.TextDocument;
+}
+
+export interface AggregatedFolderVars {
+  folder: vscode.WorkspaceFolder;
+  orderedKeys: string[];
+  aggregated: Map<string, EnvType>;
+  sourceLabel: string;
 }
 
 interface SummaryWrite {
@@ -89,7 +97,7 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     const t = setTimeout(() => {
       this.debounceTimers.delete(key);
       if (!document.isClosed) {
-        void this.runSyncForDocument(document);
+        this.runGuarded('sync', () => this.runSyncForDocument(document));
       }
     }, DEBOUNCE_MS);
     this.debounceTimers.set(key, t);
@@ -116,7 +124,9 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     }
     const t = setTimeout(() => {
       this.debounceTimers.delete(key);
-      void this.flushPendingAndSyncTarget(document, folder, targetBasename, sources);
+      this.runGuarded('sync-env', () =>
+        this.flushPendingAndSyncTarget(document, folder, targetBasename, sources)
+      );
     }, DEBOUNCE_MS);
     this.debounceTimers.set(key, t);
   }
@@ -172,7 +182,9 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     }
     const t = setTimeout(() => {
       this.debounceTimers.delete(key);
-      void this.runSyncTargetsFromSource(folder, sourceBasename, targets);
+      this.runGuarded('sync-example', () =>
+        this.runSyncTargetsFromSource(folder, sourceBasename, targets)
+      );
     }, DEBOUNCE_MS);
     this.debounceTimers.set(key, t);
   }
@@ -200,12 +212,12 @@ export class AutoSyncCoordinator implements vscode.Disposable {
   async runSyncBatch(
     inputs: SyncSourceInput[],
     token?: vscode.CancellationToken
-  ): Promise<void> {
+  ): Promise<boolean> {
     const byFolder = new Map<string, { folder: vscode.WorkspaceFolder; items: SyncSourceInput[] }>();
 
     for (const input of inputs) {
       if (token?.isCancellationRequested) {
-        return;
+        return false;
       }
       if (input.document) {
         const elig = this.fileFilter.isEligibleDocument(input.document);
@@ -238,11 +250,11 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       }
     }
 
-    const summaryWrites: SummaryWrite[] = [];
+    const folderBatches: AggregatedFolderVars[] = [];
 
     for (const { folder, items } of byFolder.values()) {
       if (token?.isCancellationRequested) {
-        return;
+        return false;
       }
 
       const aggregated = new Map<string, EnvType>();
@@ -250,7 +262,7 @@ export class AutoSyncCoordinator implements vscode.Disposable {
 
       for (const item of items) {
         if (token?.isCancellationRequested) {
-          return;
+          return false;
         }
         const scanResult = item.document
           ? await this.scanner.scanDocument(item.document, this.settings.typeInferenceEnabled)
@@ -274,12 +286,30 @@ export class AutoSyncCoordinator implements vscode.Disposable {
           ? vscode.workspace.asRelativePath(items[0].uri)
           : `${items.length} file(s) in ${folder.name}`;
 
-      this.output.appendLine(
-        `[sync] ${sourceLabel}: ${orderedKeys.length} unique key(s)`
-      );
+      folderBatches.push({ folder, orderedKeys, aggregated, sourceLabel });
+    }
+
+    return this.syncAggregatedFolders(folderBatches, token);
+  }
+
+  async syncAggregatedFolders(
+    folderBatches: AggregatedFolderVars[],
+    token?: vscode.CancellationToken
+  ): Promise<boolean> {
+    const summaryWrites: SummaryWrite[] = [];
+
+    for (const { folder, orderedKeys, aggregated, sourceLabel } of folderBatches) {
+      if (token?.isCancellationRequested) {
+        return false;
+      }
+
+      this.output.appendLine(`[sync] ${sourceLabel}: ${orderedKeys.length} unique key(s)`);
 
       for (const mapping of this.workspace.getMappings()) {
         for (const target of mapping.targets) {
+          if (token?.isCancellationRequested) {
+            return false;
+          }
           const targetUri = this.workspace.getFileUri(folder.uri.fsPath, target);
           const missing: VariableToAdd[] = [];
           for (const key of orderedKeys) {
@@ -323,6 +353,7 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     }
 
     this.emitSummaryIfNeeded(summaryWrites);
+    return true;
   }
 
   async runSyncSourceFromTarget(
@@ -345,7 +376,7 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     const vars: VariableToAdd[] = [];
     const seen = new Set<string>();
     for (const line of parsed.lines) {
-      if (line.kind !== 'kv' || seen.has(line.key)) {
+      if (line.kind !== 'kv' || !isValidEnvKey(line.key) || seen.has(line.key)) {
         continue;
       }
       seen.add(line.key);
@@ -402,7 +433,7 @@ export class AutoSyncCoordinator implements vscode.Disposable {
       const vars: VariableToAdd[] = [];
       const seen = new Set<string>();
       for (const line of parsed.lines) {
-        if (line.kind !== 'kv' || seen.has(line.key)) {
+        if (line.kind !== 'kv' || !isValidEnvKey(line.key) || seen.has(line.key)) {
           continue;
         }
         seen.add(line.key);
@@ -441,6 +472,14 @@ export class AutoSyncCoordinator implements vscode.Disposable {
     }
 
     this.emitSummaryIfNeeded(summaryWrites);
+  }
+
+  private runGuarded(label: string, fn: () => Promise<void>): void {
+    void fn().catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.output.appendLine(`[${label}] FAILED: ${msg}`);
+      void vscode.window.showErrorMessage(`EnvArchitex: sync failed — ${msg}`);
+    });
   }
 
   private parseTypeFromInline(comment: string | null): EnvType {

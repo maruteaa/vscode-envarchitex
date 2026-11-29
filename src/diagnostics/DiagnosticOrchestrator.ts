@@ -15,13 +15,26 @@ export interface DiagnosticPayload {
   kind: 'missing-from-example' | 'missing-from-local';
 }
 
+interface ClosedScanCacheEntry {
+  mtime: number;
+  size: number;
+  languageId: string;
+  useInference: boolean;
+  references: EnvReference[];
+}
+
 const DEBOUNCE_MS = 300;
+const REFRESH_ALL_COALESCE_MS = 50;
 const WORKSPACE_CONCURRENCY = 8;
+const MAX_CLOSED_CACHE_ENTRIES = 2000;
 
 export class DiagnosticOrchestrator implements vscode.Disposable {
   private readonly collection: vscode.DiagnosticCollection;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly debounceTimers = new Map<string, NodeJS.Timeout>();
+  private readonly closedScanCache = new Map<string, ClosedScanCacheEntry>();
+  private refreshAllTimer: NodeJS.Timeout | null = null;
+  private refreshAllGeneration = 0;
 
   constructor(
     private readonly scanner: EnvReferenceScanner,
@@ -37,24 +50,47 @@ export class DiagnosticOrchestrator implements vscode.Disposable {
       vscode.workspace.onDidCloseTextDocument((doc) => {
         this.cancelDebounce(doc.uri);
         this.scanner.invalidate(doc.uri);
+        this.closedScanCache.delete(doc.uri.toString());
         this.collection.delete(doc.uri);
       }),
       vscode.workspace.onDidDeleteFiles((e) => {
         for (const uri of e.files) {
           this.cancelDebounce(uri);
           this.scanner.invalidate(uri);
+          this.closedScanCache.delete(uri.toString());
           this.collection.delete(uri);
         }
       }),
       this.workspace.onDidChange(() => {
-        void this.refreshAllTracked();
+        this.scheduleRefreshAllTracked();
       })
     );
   }
 
   clear(uri: vscode.Uri): void {
     this.cancelDebounce(uri);
+    this.closedScanCache.delete(uri.toString());
     this.collection.delete(uri);
+  }
+
+  recordClosedScan(
+    uri: vscode.Uri,
+    mtime: number,
+    size: number,
+    languageId: string,
+    useInference: boolean,
+    references: EnvReference[]
+  ): void {
+    const key = uri.toString();
+    if (this.closedScanCache.has(key)) {
+      this.closedScanCache.delete(key);
+    } else if (this.closedScanCache.size >= MAX_CLOSED_CACHE_ENTRIES) {
+      const oldest = this.closedScanCache.keys().next().value;
+      if (oldest !== undefined) {
+        this.closedScanCache.delete(oldest);
+      }
+    }
+    this.closedScanCache.set(key, { mtime, size, languageId, useInference, references });
   }
 
   scheduleRefresh(document: vscode.TextDocument): void {
@@ -73,6 +109,13 @@ export class DiagnosticOrchestrator implements vscode.Disposable {
   }
 
   async refreshDocument(document: vscode.TextDocument): Promise<void> {
+    this.closedScanCache.delete(document.uri.toString());
+
+    if (this.areDiagnosticsDisabled()) {
+      this.collection.delete(document.uri);
+      return;
+    }
+
     const eligibility = this.fileFilter.isEligibleDocument(document);
     if (!eligibility.ok) {
       if (eligibility.reason === 'maxBytes') {
@@ -102,10 +145,14 @@ export class DiagnosticOrchestrator implements vscode.Disposable {
     references: EnvReference[],
     languageId?: string
   ): void {
-    const diagnostics: vscode.Diagnostic[] = [];
     const exampleSev = this.settings.envExampleSeverity;
     const localSev = this.settings.envLocalSeverity;
+    if (exampleSev === 'off' && localSev === 'off') {
+      this.collection.delete(uri);
+      return;
+    }
 
+    const diagnostics: vscode.Diagnostic[] = [];
     const mappings = this.workspace.getMappings();
     const reportedKeys = new Set<string>();
 
@@ -156,7 +203,29 @@ export class DiagnosticOrchestrator implements vscode.Disposable {
     );
   }
 
+  private areDiagnosticsDisabled(): boolean {
+    return this.settings.envExampleSeverity === 'off' && this.settings.envLocalSeverity === 'off';
+  }
+
+  private scheduleRefreshAllTracked(): void {
+    if (this.refreshAllTimer) {
+      clearTimeout(this.refreshAllTimer);
+    }
+    this.refreshAllTimer = setTimeout(() => {
+      this.refreshAllTimer = null;
+      void this.refreshAllTracked();
+    }, REFRESH_ALL_COALESCE_MS);
+  }
+
   private async refreshAllTracked(): Promise<void> {
+    const gen = ++this.refreshAllGeneration;
+
+    if (this.areDiagnosticsDisabled()) {
+      this.collection.clear();
+      this.closedScanCache.clear();
+      return;
+    }
+
     const trackedUris = new Map<string, vscode.Uri>();
     this.collection.forEach((uri) => {
       trackedUris.set(uri.toString(), uri);
@@ -185,43 +254,78 @@ export class DiagnosticOrchestrator implements vscode.Disposable {
     await Promise.all(openPromises);
 
     for (let i = 0; i < closedUris.length; i += WORKSPACE_CONCURRENCY) {
+      if (gen !== this.refreshAllGeneration) {
+        return;
+      }
       const batch = closedUris.slice(i, i + WORKSPACE_CONCURRENCY);
-      await Promise.all(batch.map((uri) => this.refreshClosedUri(uri)));
+      await Promise.all(batch.map((uri) => this.refreshClosedUri(uri, gen)));
     }
   }
 
-  private async refreshClosedUri(uri: vscode.Uri): Promise<void> {
+  private async refreshClosedUri(uri: vscode.Uri, gen: number): Promise<void> {
+    if (gen !== this.refreshAllGeneration) {
+      return;
+    }
+    if (this.areDiagnosticsDisabled()) {
+      this.collection.delete(uri);
+      this.closedScanCache.delete(uri.toString());
+      return;
+    }
     const languageId = languageIdForPath(uri.fsPath);
     if (!languageId) {
       this.collection.delete(uri);
+      this.closedScanCache.delete(uri.toString());
       return;
     }
     const elig = this.fileFilter.isEligibleUri(uri, languageId);
     if (!elig.ok) {
       this.collection.delete(uri);
+      this.closedScanCache.delete(uri.toString());
       return;
     }
     try {
       const stat = await vscode.workspace.fs.stat(uri);
+      if (gen !== this.refreshAllGeneration) {
+        return;
+      }
       if (stat.size > this.settings.maxFileBytes) {
         this.collection.delete(uri);
+        this.closedScanCache.delete(uri.toString());
         return;
       }
+
+      const useInference = this.settings.typeInferenceEnabled;
+      const cached = this.closedScanCache.get(uri.toString());
+      if (
+        cached &&
+        cached.mtime === stat.mtime &&
+        cached.size === stat.size &&
+        cached.languageId === languageId &&
+        cached.useInference === useInference
+      ) {
+        this.applyDiagnostics(uri, elig.folder, cached.references, languageId);
+        return;
+      }
+
       const buf = await vscode.workspace.fs.readFile(uri);
-      const text = Buffer.from(buf).toString('utf8');
-      if (this.fileFilter.exceedsMaxBytes(text).exceeded) {
-        this.collection.delete(uri);
+      if (gen !== this.refreshAllGeneration) {
         return;
       }
-      const { references } = await this.scanner.scanText(
-        text,
-        languageId,
-        uri,
-        this.settings.typeInferenceEnabled
-      );
+      if (buf.byteLength > this.settings.maxFileBytes) {
+        this.collection.delete(uri);
+        this.closedScanCache.delete(uri.toString());
+        return;
+      }
+      const text = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength).toString('utf8');
+      const { references } = await this.scanner.scanText(text, languageId, uri, useInference);
+      if (gen !== this.refreshAllGeneration) {
+        return;
+      }
+      this.recordClosedScan(uri, stat.mtime, stat.size, languageId, useInference, references);
       this.applyDiagnostics(uri, elig.folder, references, languageId);
     } catch {
       this.collection.delete(uri);
+      this.closedScanCache.delete(uri.toString());
     }
   }
 
@@ -235,10 +339,16 @@ export class DiagnosticOrchestrator implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.refreshAllGeneration++;
+    if (this.refreshAllTimer) {
+      clearTimeout(this.refreshAllTimer);
+      this.refreshAllTimer = null;
+    }
     for (const timer of this.debounceTimers.values()) {
       clearTimeout(timer);
     }
     this.debounceTimers.clear();
+    this.closedScanCache.clear();
     for (const d of this.disposables) {
       d.dispose();
     }

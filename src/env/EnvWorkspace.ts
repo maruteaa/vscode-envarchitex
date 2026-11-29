@@ -15,9 +15,11 @@ export interface ResolvedTrackedEnv {
 export class EnvWorkspace implements vscode.Disposable {
   private readonly entries = new Map<string, FolderEntry>();
   private readonly emitter = new vscode.EventEmitter<void>();
-  private watcher: vscode.FileSystemWatcher | null = null;
+  private watchers: vscode.FileSystemWatcher[] = [];
+  private watchedPatternsKey = '';
   private folderSub: vscode.Disposable | null = null;
   private settingsSub: vscode.Disposable | null = null;
+  private refreshGeneration = 0;
 
   readonly onDidChange = this.emitter.event;
 
@@ -28,16 +30,14 @@ export class EnvWorkspace implements vscode.Disposable {
   ) {}
 
   async initialize(): Promise<void> {
-    this.watcher = vscode.workspace.createFileSystemWatcher('**/.env*');
-    this.watcher.onDidCreate((uri) => this.onWatched(uri));
-    this.watcher.onDidChange((uri) => this.onWatched(uri));
-    this.watcher.onDidDelete((uri) => this.onWatched(uri));
+    this.rebuildWatchers();
 
     this.folderSub = vscode.workspace.onDidChangeWorkspaceFolders(() => {
       void this.refreshAll();
     });
 
     this.settingsSub = this.settings.onDidChange(() => {
+      this.rebuildWatchers();
       void this.refreshAll();
     });
 
@@ -68,6 +68,10 @@ export class EnvWorkspace implements vscode.Disposable {
   }
 
   setKeys(folderFsPath: string, entryName: string, keys: Set<string>): void {
+    const prev = this.entries.get(folderFsPath)?.keysByFile.get(entryName);
+    if (EnvWorkspace.setsEqual(prev, keys)) {
+      return;
+    }
     let entry = this.entries.get(folderFsPath);
     if (!entry) {
       entry = { keysByFile: new Map() };
@@ -123,13 +127,46 @@ export class EnvWorkspace implements vscode.Disposable {
       return null;
     }
     const rel = path.relative(folder.uri.fsPath, uri.fsPath).replace(/\\/g, '/');
+    const caseInsensitive = process.platform === 'win32';
+    const cmpRel = caseInsensitive ? rel.toLowerCase() : rel;
     for (const tracked of this.trackedBasenames) {
       const normTracked = tracked.replace(/\\/g, '/').replace(/^\.\//, '');
-      if (rel === normTracked) {
+      const cmpTracked = caseInsensitive ? normTracked.toLowerCase() : normTracked;
+      if (cmpRel === cmpTracked) {
         return { folder, entry: tracked };
       }
     }
     return null;
+  }
+
+  private rebuildWatchers(): void {
+    const patterns = new Set<string>(['**/.env*']);
+    for (const tracked of this.trackedBasenames) {
+      const base = path.basename(tracked);
+      const startsWithEnv =
+        process.platform === 'win32'
+          ? base.toLowerCase().startsWith('.env')
+          : base.startsWith('.env');
+      if (base.length > 0 && !startsWithEnv) {
+        patterns.add(`**/${base}`);
+      }
+    }
+    const nextKey = [...patterns].sort().join('\n');
+    if (nextKey === this.watchedPatternsKey && this.watchers.length > 0) {
+      return;
+    }
+    for (const w of this.watchers) {
+      w.dispose();
+    }
+    this.watchers = [];
+    this.watchedPatternsKey = nextKey;
+    for (const pattern of patterns) {
+      const w = vscode.workspace.createFileSystemWatcher(pattern);
+      w.onDidCreate((uri) => void this.onWatched(uri));
+      w.onDidChange((uri) => void this.onWatched(uri));
+      w.onDidDelete((uri) => void this.onWatched(uri));
+      this.watchers.push(w);
+    }
   }
 
   private async onWatched(uri: vscode.Uri): Promise<void> {
@@ -139,6 +176,10 @@ export class EnvWorkspace implements vscode.Disposable {
     }
     const fsPath = resolved.folder.uri.fsPath;
     const keys = await this.readKeys(path.join(fsPath, resolved.entry));
+    const prev = this.entries.get(fsPath)?.keysByFile.get(resolved.entry);
+    if (EnvWorkspace.setsEqual(prev, keys)) {
+      return;
+    }
     let folderEntry = this.entries.get(fsPath);
     if (!folderEntry) {
       folderEntry = { keysByFile: new Map() };
@@ -152,13 +193,22 @@ export class EnvWorkspace implements vscode.Disposable {
   }
 
   private async refreshAll(): Promise<void> {
-    this.entries.clear();
+    const gen = ++this.refreshGeneration;
     const folders = vscode.workspace.workspaceFolders ?? [];
-    await Promise.all(folders.map((f) => this.refreshFolder(f)));
+    const loaded = await Promise.all(
+      folders.map(async (f) => [f.uri.fsPath, await this.loadFolder(f)] as const)
+    );
+    if (gen !== this.refreshGeneration) {
+      return;
+    }
+    this.entries.clear();
+    for (const [fsPath, entry] of loaded) {
+      this.entries.set(fsPath, entry);
+    }
     this.emitter.fire();
   }
 
-  private async refreshFolder(folder: vscode.WorkspaceFolder): Promise<void> {
+  private async loadFolder(folder: vscode.WorkspaceFolder): Promise<FolderEntry> {
     const fsPath = folder.uri.fsPath;
     const names = [...this.trackedBasenames];
     const results = await Promise.all(
@@ -167,10 +217,10 @@ export class EnvWorkspace implements vscode.Disposable {
       )
     );
     const keysByFile = new Map<string, Set<string>>(results);
-    this.entries.set(fsPath, { keysByFile });
     this.output.appendLine(
       `[env] folder '${folder.name}': tracking ${keysByFile.size} file(s): ${[...keysByFile.entries()].map(([b, k]) => `${b}=${k.size}`).join(', ')}`
     );
+    return { keysByFile };
   }
 
   private async readKeys(fsPath: string): Promise<Set<string>> {
@@ -183,8 +233,23 @@ export class EnvWorkspace implements vscode.Disposable {
     }
   }
 
+  private static setsEqual(a: Set<string> | undefined, b: Set<string>): boolean {
+    if (!a || a.size !== b.size) {
+      return false;
+    }
+    for (const k of a) {
+      if (!b.has(k)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   dispose(): void {
-    this.watcher?.dispose();
+    for (const w of this.watchers) {
+      w.dispose();
+    }
+    this.watchers = [];
     this.folderSub?.dispose();
     this.settingsSub?.dispose();
     this.emitter.dispose();
