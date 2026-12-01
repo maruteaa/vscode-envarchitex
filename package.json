@@ -2,9 +2,29 @@
   "name": "envarchitex",
   "displayName": "EnvArchitex",
   "description": "AST-based detection of environment variables in JS/TS/Python/Rust/PHP/Go/Ruby/Java/C#/C++ with type inference and configurable auto-sync.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "envarchitex",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maruteaa/vscode-envarchitex.git"
+  },
+  "bugs": {
+    "url": "https://github.com/maruteaa/vscode-envarchitex/issues"
+  },
+  "homepage": "https://github.com/maruteaa/vscode-envarchitex#readme",
+  "keywords": [
+    "dotenv",
+    "env",
+    ".env",
+    ".env.example",
+    "environment-variables",
+    "tree-sitter",
+    "ast",
+    "linter",
+    "sync",
+    "type-inference"
+  ],
   "engines": {
     "vscode": "^1.116.0"
   },
@@ -27,8 +47,7 @@
     "onLanguage:csharp",
     "onLanguage:c",
     "onLanguage:cpp",
-    "workspaceContains:**/.env*",
-    "workspaceContains:**/.env"
+    "workspaceContains:**/.env*"
   ],
   "contributes": {
     "commands": [
@@ -79,7 +98,7 @@
             "properties": {
               "source": {
                 "type": "string",
-                "description": "Source env file basename (e.g. '.env', '.env.production')."
+                "description": "Source env file path relative to workspace folder root (e.g. '.env', '.env.production', 'packages/api/.env')."
               },
               "targets": {
                 "type": "array",
@@ -87,7 +106,7 @@
                   "type": "string"
                 },
                 "minItems": 1,
-                "description": "Target basenames to sync with (e.g. ['.env.example', '.env.sample'])."
+                "description": "Target template file paths relative to workspace folder root (e.g. ['.env.example', '.env.sample'])."
               }
             }
           },
@@ -185,6 +204,11 @@
             "summary",
             "off"
           ],
+          "enumDescriptions": [
+            "Show a notification for each target/source file updated.",
+            "Combine multi-file or batch sync updates into a single summary notification.",
+            "Do not show notifications after syncing."
+          ],
           "default": "always",
           "description": "When to notify the user after a successful sync."
         },
@@ -224,7 +248,8 @@
     "package": "npm run check-types && npm run lint && node esbuild.js --production",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "test:unit": "tsc -p tsconfig.json && mocha --ui tdd out/test/*.test.js"
   },
   "dependencies": {
     "web-tree-sitter": "^0.26.8"

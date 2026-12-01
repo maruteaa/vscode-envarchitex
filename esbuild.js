@@ -50,6 +50,12 @@ const copyWasmPlugin = {
       } else {
         console.warn(`[copy-wasm] missing runtime wasm: ${runtimeWasmSrc}`);
       }
+      if (production) {
+        const mapPath = path.join(__dirname, 'dist', 'extension.js.map');
+        if (fs.existsSync(mapPath)) {
+          fs.unlinkSync(mapPath);
+        }
+      }
       console.log(`[copy-wasm] copied ${WASM_GRAMMARS.length} grammar(s) + runtime wasm to ${path.relative(__dirname, outDir)}`);
     });
   }

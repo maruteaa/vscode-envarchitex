@@ -1,34 +1,35 @@
 # EnvArchitex
 
-A VS Code extension that uses **Tree-sitter AST analysis** to detect references to environment variables in source code. It infers their data types from usage context and keeps environment template files automatically synchronized without ever reading or copying real values from `.env`.
+**EnvArchitex** is a VS Code extension that uses **Tree-sitter AST analysis** to detect environment variable references across 13 languages, infer variable types from usage context, surface missing-variable diagnostics, and keep environment template files (`.env.example`, `.env.sample`, etc.) synchronized with `.env` files — without ever reading or copying real secret values.
 
 ## Table of Contents
 
-- [EnvArchitex](#envarchitex)
+- [Why EnvArchitex?](#why-envarchitex)
 - [Features](#features)
   - [AST-Based Detection](#ast-based-detection)
   - [Supported Languages & Patterns](#supported-languages--patterns)
   - [Type Inference](#type-inference)
-  - [Multi-Environment Sync Mappings](#multi-environment-sync-mappings)
-  - [Three-Way Sync](#three-way-sync)
-  - [Diagnostics](#diagnostics)
-  - [Quick Fixes](#quick-fixes)
+  - [Multi-Environment & Monorepo Sync Mappings](#multi-environment--monorepo-sync-mappings)
+  - [Three-Way Sync & Deferred Flushing](#three-way-sync--deferred-flushing)
+  - [Lossless & Secret-Safe `.env` Parser](#lossless--secret-safe-env-parser)
+  - [Diagnostics & Quick Fixes](#diagnostics--quick-fixes)
   - [Status Bar](#status-bar)
 - [Commands](#commands)
 - [Settings Reference](#settings-reference)
-- [Building from Source](#building-from-source)
+- [How It Works](#how-it-works)
+- [Building, Testing & Packaging](#building-testing--packaging)
 
 ---
 
-## EnvArchitex
+## Why EnvArchitex?
 
-Most projects have a `.env` file containing secrets, and a `.env.example` (or `.env.sample`) that is committed to version control so team members know which variables are needed. Keeping these files in sync manually is tedious and error-prone:
+Most projects keep secrets in `.env` (gitignored) and document required variable keys in `.env.example` (committed). Manual maintenance breaks down quickly:
 
-- A developer adds `STRIPE_SECRET_KEY` in code but forgets to add it to `.env.example`.
-- A new team member clones the repo and has no idea the variable exists.
-- A CI/CD pipeline fails because a required variable was never documented.
+- A developer references `STRIPE_SECRET_KEY` in code and forgets to add it to `.env.example`.
+- A teammate pulls new code and hits runtime errors because `.env` is missing newly introduced keys.
+- Type expectations (`number`, `boolean`, `string`) go undocumented until deployment fails.
 
-**EnvArchitex** solves this by scanning your actual source code using proper AST parsing (not regex), detecting every environment variable reference, and ensuring your template files stay in sync — all automatically on save.
+**EnvArchitex** parses your source code into Abstract Syntax Trees, highlights undocumented or unconfigured variables directly in the editor, and appends missing keys automatically on save.
 
 ---
 
@@ -36,62 +37,64 @@ Most projects have a `.env` file containing secrets, and a `.env.example` (or `.
 
 ### AST-Based Detection
 
-Unlike regex-based tools, EnvArchitex uses **Tree-sitter** to parse source files into Abstract Syntax Trees. This means it understands the actual structure of your code and only detects genuine environment variable access patterns — not false positives in comments, strings, or unrelated code.
+Instead of fragile regexes, EnvArchitex uses **Tree-sitter** (bundled `web-tree-sitter` CJS + WASM runtime) to parse source files into ASTs and evaluate language-specific S-expression queries. Comments, unrelated identifiers, and string literals outside environment-access calls are ignored.
 
-Each supported language has hand-written **S-expression queries** that match the idiomatic patterns for that language. Tree-sitter WASM grammars are loaded on-demand and cached per session, so only the grammars you actually use consume memory.
+Language grammars are loaded lazily on demand and cached for the session, with concurrent load deduplication so only languages present in your workspace consume memory.
 
 ### Supported Languages & Patterns
 
-EnvArchitex supports **13 language IDs** across **11 Tree-sitter grammars**:
+EnvArchitex supports **13 VS Code language IDs** across **11 bundled Tree-sitter WASM grammars**:
 
-| Language | Language ID(s) | Detected Patterns |
-|---|---|---|
-| **JavaScript** | `javascript` | `process.env.VAR`, `process.env['VAR']`, `const { VAR } = process.env`, `const { VAR: alias } = process.env` |
-| **TypeScript** | `typescript` | Same as JavaScript |
-| **JSX** | `javascriptreact` | Same as JavaScript (uses TSX grammar) |
-| **TSX** | `typescriptreact` | Same as JavaScript (uses TSX grammar) |
-| **Python** | `python` | `os.environ['VAR']`, `os.environ.get('VAR')`, `os.environ.get('VAR', default)`, `os.getenv('VAR')`, `os.getenv('VAR', default)` |
-| **Rust** | `rust` | `std::env::var("VAR")`, `env::var("VAR")`, `var("VAR")`, `std::env::var_os("VAR")`, raw strings `var(r#"VAR"#)` |
-| **PHP** | `php` | `getenv('VAR')`, `env('VAR')`, `env('VAR', 'default')`, `$_ENV['VAR']`, `$_SERVER['VAR']` |
-| **Go** | `go` | `os.Getenv("VAR")`, `os.LookupEnv("VAR")` |
-| **Ruby** | `ruby` | `ENV['VAR']`, `ENV.fetch('VAR')`, `ENV.fetch('VAR', default)` |
-| **Java** | `java` | `System.getenv("VAR")`, `System.getenv().get("VAR")` |
-| **C#** | `csharp` | `Environment.GetEnvironmentVariable("VAR")` (including verbatim strings `@"VAR"`) |
-| **C** | `c` | `getenv("VAR")`, `std::getenv("VAR")` (shares C++ grammar) |
-| **C++** | `cpp` | `getenv("VAR")`, `std::getenv("VAR")` |
+| Language | Language ID | Scanned Extensions | Detected Patterns |
+|---|---|---|---|
+| **JavaScript** | `javascript` | `.js`, `.mjs`, `.cjs` | `process.env.VAR`, `process.env['VAR']`, `process.env["VAR"]`, `const { VAR, OTHER = default } = process.env`, `const { VAR: alias, OTHER: a = default } = process.env` |
+| **TypeScript** | `typescript` | `.ts`, `.mts`, `.cts` | Same as JavaScript |
+| **JSX** | `javascriptreact` | `.jsx` | Same as JavaScript (uses TSX grammar) |
+| **TSX** | `typescriptreact` | `.tsx` | Same as JavaScript (uses TSX grammar) |
+| **Python** | `python` | `.py` | `os.environ['VAR']`, `os.environ.get('VAR', default?)`, `os.getenv('VAR', default?)` (single, double, prefixed, and triple-quoted strings) |
+| **Rust** | `rust` | `.rs` | `std::env::var("VAR")`, `env::var("VAR")`, `var("VAR")`, `var_os("VAR")` (standard `"..."` and raw `r#"..."#` strings; scoped calls constrained to `std::env` / `env`) |
+| **PHP** | `php` | `.php` | `getenv('VAR')`, `getenv('VAR', $local_only)`, `env('VAR', default?)`, `$_ENV['VAR']`, `$_SERVER['VAR']` (single and double quotes) |
+| **Go** | `go` | `.go` | `os.Getenv("VAR")`, `os.LookupEnv("VAR")` (interpreted `"..."` and raw `` `...` `` strings) |
+| **Ruby** | `ruby` | `.rb` | `ENV['VAR']`, `ENV.fetch('VAR', default?)` |
+| **Java** | `java` | `.java` | `System.getenv("VAR")`, `System.getenv().get("VAR")` |
+| **C#** | `csharp` | `.cs` | `Environment.GetEnvironmentVariable("VAR")` (standard `"..."` and verbatim `@"..."` strings) |
+| **C** | `c` | `.c`, `.h` | `getenv("VAR")`, `std::getenv("VAR")` (shares C++ grammar) |
+| **C++** | `cpp` | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | `getenv("VAR")`, `std::getenv("VAR")` |
+
+All detected key names must match `^[A-Za-z_][A-Za-z0-9_]*$`. For JS/TS object destructuring, diagnostics attach directly to each individual destructured identifier rather than the entire multi-line declarator.
 
 ### Type Inference
 
-When enabled (default), EnvArchitex analyses the **surrounding AST context** of each environment variable reference to infer whether it is used as a `string`, `number`, or `boolean`. It walks up to **4 parent nodes** in the AST looking for recognizable patterns.
+When enabled (`envarchitex.typeInference.enabled`), EnvArchitex uses **context-first** AST inference:
 
-**How types are inferred per language:**
+1. **Surrounding AST context is checked first** (walking up to **4** parent AST nodes, or **8** in Rust for `.unwrap()` / `.expect()` chains) for numeric conversions, boolean parsers, casts, fallbacks, or comparisons against boolean literals.
+2. **Default/fallback values are checked second** if the surrounding context resolves to `string`, so expressions like `int(os.getenv("PORT", "8080"))` or `ENV.fetch("PORT", "3000").to_i` still infer `number`.
+3. **Cross-reference aggregation** combines multiple usages across a file or workspace using precedence: **`boolean` > `number` > `string`**.
 
 | Language | `number` signals | `boolean` signals |
 |---|---|---|
-| **JS/TS** | `parseInt(...)`, `parseFloat(...)`, `Number(...)`, unary `+` | `Boolean(...)`, `!`, `=== "true"`, `=== "false"`, ternary with bool literals |
-| **Python** | `int(...)`, `float(...)`, unary `+` / `-` | `bool(...)`, `== "true"`, `== True` |
-| **PHP** | `intval(...)`, `floatval(...)`, `(int)` / `(float)` cast | `boolval(...)`, `(bool)` cast |
-| **Go** | `strconv.Atoi(...)`, `ParseInt(...)`, `ParseFloat(...)` | `strconv.ParseBool(...)` |
-| **Ruby** | `.to_i`, `.to_f` | `==` / `!=` comparisons |
-| **Java** | `Integer.parseInt(...)`, `Double.parseDouble(...)`, `Float.parseFloat(...)`, `Long.parseLong(...)` | `Boolean.parseBoolean(...)`, `.equalsIgnoreCase(...)`, `.equals(...)` |
-| **C#** | `int.Parse(...)`, `Convert.ToInt32(...)`, `Convert.ToDouble(...)`, `Convert.ToSingle(...)`, `Convert.ToInt64(...)` | `bool.Parse(...)`, `Convert.ToBoolean(...)` |
-| **C/C++** | `atoi(...)`, `atof(...)`, `strtol(...)`, `strtod(...)`, `std::stoi(...)`, `std::stod(...)`, `std::stof(...)` | *(not detected)* |
-| **Rust** | `.parse()` (generic) | *(not detected)* |
+| **JS / TS** | `parseInt`, `parseFloat`, `Number`, `Number.parseInt`, `Number.parseFloat`, unary `+`, `\|\|` / `??` with numeric literal, destructuring numeric defaults (`{ PORT = 3000 }`) | `Boolean(...)`, `===` / `!==` / `==` / `!=` against boolean literals (`true`/`false`/`"true"`/`"false"`, case-insensitive), `\|\|` / `??` with boolean literal, destructuring boolean defaults |
+| **Python** | `int(...)`, `float(...)`, unary `+` / `-`, numeric defaults | `bool(...)`, comparisons against boolean literals, boolean defaults |
+| **Rust** | `.parse()` and turbofish `.parse::<u8..u128 \| i8..i128 \| usize \| isize \| f32 \| f64>()` across `.unwrap()`/`.expect()` chains | `.parse::<bool>()`, `==` / `!=` against boolean literals |
+| **PHP** | `intval(...)`, `floatval(...)`, `(int)` / `(float)` / `(double)` casts, numeric `env()` defaults | `boolval(...)`, `(bool)` / `(boolean)` casts, `==` / `===` / `!=` / `!==` against boolean literals, boolean `env()` defaults *(note: `getenv($name, $local_only)`'s 2nd flag is ignored)* |
+| **Go** | `strconv.Atoi`, `ParseInt`, `ParseFloat`, numeric casts | `strconv.ParseBool`, `==` / `!=` against boolean literals |
+| **Ruby** | `.to_i`, `.to_f`, numeric `ENV.fetch` defaults | `==` / `!=` against boolean literals, boolean `ENV.fetch` defaults |
+| **Java** | `Integer.parseInt`/`valueOf`, `Long.parseLong`/`valueOf`, `Double.parseDouble`/`valueOf`, `Float.parseFloat`/`valueOf`, `Short.parseShort`/`valueOf` | `Boolean.parseBoolean`/`valueOf`, `.equals` / `.equalsIgnoreCase` against boolean string literals |
+| **C#** | Qualified `Parse`/`TryParse` on `int`/`Int32`/`long`/`Int64`/`short`/`Int16`/`double`/`Double`/`float`/`Single`/`decimal`/`Decimal`, `Convert.ToInt32`/`ToInt64`/`ToInt16`/`ToDouble`/`ToSingle`/`ToDecimal`, numeric casts | `bool.Parse`/`TryParse`, `Boolean.Parse`/`TryParse`, `Convert.ToBoolean`, `(bool)` cast, `==` / `!=` against boolean literals |
+| **C / C++** | `atoi`, `atof`, `atol`, `strtol`, `strtod`, `strtof`, `std::stoi`, `std::stod`, `std::stof`, numeric casts | `(bool)` cast, `==` / `!=` against boolean literals |
 
-**Default values** are also examined: if `os.getenv('PORT', 8080)` has a numeric default, the type is inferred as `number`. Boolean literal defaults (e.g. `True`, `"false"`) are detected across languages.
+When appending missing keys to target or source files under `# Added by EnvArchitex`, empty placeholders are written alongside optional `# type: <type>` comments (`envarchitex.typeInference.emitTypeComment`):
 
-When multiple references to the same variable produce different types, the **highest-precedence** type wins: `boolean` > `number` > `string`.
+```dotenv
+# Added by EnvArchitex
+DB_HOST=""
+PORT= # type: number
+DEBUG_MODE= # type: boolean
+```
 
-When syncing to `.env.example`, inferred types affect the generated output:
-- `string` → `VAR=""`
-- `number` → `VAR=0 # type: number`
-- `boolean` → `VAR=false # type: boolean`
+### Multi-Environment & Monorepo Sync Mappings
 
-The inline type comment (`# type: ...`) can be disabled via the `envarchitex.typeInference.emitTypeComment` setting.
-
-### Multi-Environment Sync Mappings
-
-Projects often have multiple environment files for different deployment targets. EnvArchitex supports configurable **source ↔ target** mappings:
+Configure one or more **source ↔ targets** pairs in `envarchitex.syncMappings`. Paths are matched relative to each workspace folder root (case-insensitively on Windows), supporting both multiple environments and monorepo subdirectories or custom filenames:
 
 ```jsonc
 // .vscode/settings.json
@@ -99,119 +102,130 @@ Projects often have multiple environment files for different deployment targets.
   "envarchitex.syncMappings": [
     { "source": ".env", "targets": [".env.example", ".env.sample"] },
     { "source": ".env.production", "targets": [".env.production.example"] },
-    { "source": ".env.staging", "targets": [".env.staging.example"] }
+    { "source": "packages/api/.env", "targets": ["packages/api/.env.example"] }
   ]
 }
 ```
 
-Each mapping defines:
-- **`source`**: The env file containing real secret values (e.g. `.env`). This file is typically gitignored.
-- **`targets`**: One or more template/example files that should mirror the *key names* from the source. These files are committed to version control.
+The default mapping is `[{ "source": ".env", "targets": [".env.example"] }]`.
 
-The default mapping is `{ "source": ".env", "targets": [".env.example"] }`.
+### Three-Way Sync & Deferred Flushing
 
-### Three-Way Sync
+EnvArchitex synchronizes keys in three independently configurable directions (all debounced by 300 ms and serialized per file via `KeyedMutex`):
 
-EnvArchitex maintains synchronization in **three directions**, each independently configurable:
+1. **Code → Target (`envarchitex.syncMode`):** On source file save (in `auto` mode), appends missing referenced keys with empty placeholders and inferred `# type:` comments to each configured target.
+2. **Target → Source (`envarchitex.syncEnvFromExample.mode`):** On target file save or after target updates (in `auto` mode), populates missing keys from the target into the paired local `source` env file.
+3. **Source → Target (`envarchitex.syncExampleFromEnv.mode`):** On source env file save (in `auto` mode), mirrors missing key names from `source` to its `targets` without copying values.
 
-#### 1. Code → Target (e.g. `.env.example`)
-When you save a source file, the extension scans it for environment variable references and appends any missing keys to all configured target files. This is the primary sync direction.
+If a target env file is open with unsaved edits when a sync runs, EnvArchitex defers the disk write and displays a status bar reminder. **As soon as you save that target file**, the queued variables are flushed automatically before Target → Source sync runs.
 
-- **Setting**: `envarchitex.syncMode` (`auto` | `manual`)
-- **Command**: `EnvArchitex: Sync .env.example with detected variables`
+### Lossless & Secret-Safe `.env` Parser
 
-#### 2. Target → Source (e.g. `.env.example` → `.env`)
-When you save a target file, any keys present in the target but absent from the source are added to the source file (with empty placeholder values). This ensures your local `.env` always has placeholders for every documented variable.
+- **Secrets are never copied:** Only valid environment variable key names and inferred type comments are synced.
+- **Formatting is preserved:** Existing comments, blank lines, `export` prefixes (including indented `export`), custom inline comment spacing (spaces or tabs), unquoted `#` values without preceding whitespace (`COLOR=#007bff`, `URL=https://example.com/#hook`), literal backslashes in single quotes (`'C:\dir\'`), and mixed CRLF/LF line endings are preserved on round-trip.
+- **Multi-line quoted values are safe:** Multi-line values inside `"..."` or `'...'` (such as PEM/RSA private keys with Base64 `=` padding) are tracked as continuation lines and never misread as new keys or leaked into `.env.example`.
 
-- **Setting**: `envarchitex.syncEnvFromExample.mode` (`auto` | `manual`)
-- **Command**: `EnvArchitex: Sync .env with keys from .env.example`
+### Diagnostics & Quick Fixes
 
-#### 3. Source → Target (e.g. `.env` → `.env.example`)
-When you save a source file, any keys present in the source but absent from the target are added to the target (without copying values). This catches manually-added variables.
+EnvArchitex reports two diagnostic categories in the editor and Problems panel:
 
-- **Setting**: `envarchitex.syncExampleFromEnv.mode` (`auto` | `manual`)
-- **Command**: `EnvArchitex: Sync .env.example with keys from .env`
-
-> **Security**: Values are **never** copied from secret `.env` files. Only key names (and inferred type comments) are synchronized to targets.
-
-### Diagnostics
-
-EnvArchitex surfaces two categories of diagnostics directly in your editor as squiggly underlines:
-
-| Diagnostic | Default Severity | Meaning | Setting |
+| Code | Default Severity | Meaning | Setting |
 |---|---|---|---|
-| `missing-from-example` | ⚠️ Warning | A variable referenced in code is absent from one or more target template files. | `envarchitex.diagnostics.envExample` |
-| `missing-from-local` | ℹ️ Information | A variable referenced in code has no value in the local source env file (e.g. `.env`). | `envarchitex.diagnostics.envLocal` |
+| `missing-from-example` | Warning | Variable referenced in code is missing from one or more configured target files. | `envarchitex.diagnostics.envExample` |
+| `missing-from-local` | Information | Variable referenced in code has no key in the local source env file. | `envarchitex.diagnostics.envLocal` |
 
-Each diagnostic can be set to its default severity or `off` to disable it entirely. Diagnostics refresh automatically when you edit or save files, and when env files change on disk.
-
-### Quick Fixes
-
-When the cursor is on a diagnostic underline, the lightbulb (💡) menu offers:
-
-- **`Add 'VAR' to .env.example`** — Appends the variable (with inferred type placeholder) to the target file.
-- **`Add 'VAR' to .env (empty placeholder)`** — Appends the variable with an empty value to the local env file.
-- **`Add N missing variables to .env.example`** — Batch action when multiple diagnostics are present, adding all missing variables at once.
-
-Quick fixes are available regardless of whether sync mode is `auto` or `manual`, giving you fine-grained control in manual mode.
+When diagnostics are set to `off` for both categories, AST scanning for diagnostics is skipped completely. Otherwise, editor edits are debounced (300 ms), scan results are cached in memory per `(uri, version)` (plus `mtime`/`size` caching for closed workspace files), and the lightbulb (💡) menu provides deduplicated **Add `'VAR'` to `<target>`**, **Add `'VAR'` to `<source>` (empty placeholder)**, and **Add N missing variables to `<target>`** Quick Fixes.
 
 ### Status Bar
 
-EnvArchitex adds a status bar item displaying the current sync mode (e.g. `$(database) EnvArchitex: auto`). Clicking it triggers a sync.
-
-A secondary status bar item appears when the extension has detected new variables to sync but the target file has unsaved changes. It shows how many variables are pending and provides a nudge to save the target file so the sync can proceed.
+- **Primary item (`$(database) EnvArchitex: auto | manual`):** Shows the active `syncMode`; clicking it runs `EnvArchitex: Sync .env.example with detected variables`.
+- **Pending hint item (`$(warning) EnvArchitex: N pending (KEY…) — save target file`):** Appears whenever target writes are deferred due to unsaved changes and clears automatically when the target file is saved and flushed.
 
 ---
 
 ## Commands
 
-All commands are available via the **Command Palette** (`Ctrl+Shift+P` / `Cmd+Shift+P`):
+Available from the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 
 | Command | Description |
 |---|---|
-| `EnvArchitex: Sync .env.example with detected variables` | Scans all visible source files for env variable references and appends missing keys to all configured target files. Works regardless of sync mode. |
-| `EnvArchitex: Sync .env with keys from .env.example` | For each sync mapping, reads the target template file and ensures the source file (e.g. `.env`) has a placeholder for every key. Useful after pulling new changes. |
-| `EnvArchitex: Sync .env.example with keys from .env` | For each sync mapping, reads the source file and ensures the target file(s) have all keys. Values are never copied. |
-| `EnvArchitex: Re-scan workspace` | Finds all source files in the workspace (using glob patterns for supported extensions) and refreshes diagnostics for each one. Useful if diagnostics seem stale. |
-| `EnvArchitex: Sync all workspace files` | Combines a full workspace scan with a sync — finds all source files and syncs any missing variables to targets. |
-| `EnvArchitex: Toggle auto/manual sync` | Switches `envarchitex.syncMode` between `auto` and `manual`. In auto mode, syncs happen on every file save. In manual mode, you must invoke the sync command or use Quick Fixes. |
-| `EnvArchitex: Open .env.example` | Opens the target file in the editor. If multiple targets exist, a picker is shown. If the file doesn't exist yet, it is created as an empty file. |
-| `EnvArchitex: Show output channel` | Opens the `EnvArchitex` output channel, useful for debugging. The output channel logs every scan, sync, grammar load, and error in detail. |
+| `EnvArchitex: Sync .env.example with detected variables` | Scans eligible visible editors and syncs missing variables to configured targets. |
+| `EnvArchitex: Sync .env with keys from .env.example` | Populates missing keys from target templates into paired source env files across all workspace folders. |
+| `EnvArchitex: Sync .env.example with keys from .env` | Mirrors missing key names from source env files into paired targets across all workspace folders (values are never copied). |
+| `EnvArchitex: Re-scan workspace` | Streams files matching `envarchitex.languages.enabled` (respecting `ignore.globs` and `maxFileBytes`) in bounded batches with a cancellable progress notification to refresh workspace diagnostics. |
+| `EnvArchitex: Sync all workspace files` | Streams eligible workspace files, aggregates inferred types across all files per folder, and writes missing keys in a single batch per target/source. |
+| `EnvArchitex: Toggle auto/manual sync` | Toggles `envarchitex.syncMode` between `auto` and `manual` (using Workspace settings when a folder is open, or Global settings otherwise). |
+| `EnvArchitex: Open .env.example` | Opens the configured target env file for the active editor's workspace folder (or prompts for folder/target when multiple exist), creating it if absent. |
+| `EnvArchitex: Show output channel` | Reveals the `EnvArchitex` output channel with scan, sync, and grammar logs. |
 
 ---
 
 ## Settings Reference
 
-All settings live under the `envarchitex` namespace. Open **Settings** (`Ctrl+,`) and search for "EnvArchitex" to see them in the UI.
+All settings live under `envarchitex`:
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `envarchitex.syncMappings` | `array` | `[{ "source": ".env", "targets": [".env.example"] }]` | Defines source ↔ target pairs. Each entry has a `source` basename and a `targets` array of basenames. |
-| `envarchitex.syncMode` | `"auto"` \| `"manual"` | `"auto"` | Controls when **Code → Target** sync runs. `auto` writes on save; `manual` requires the command or Quick Fix. |
-| `envarchitex.syncEnvFromExample.mode` | `"auto"` \| `"manual"` | `"auto"` | Controls when **Target → Source** sync runs. `auto` syncs when the target file is saved; `manual` requires the command. |
-| `envarchitex.syncExampleFromEnv.mode` | `"auto"` \| `"manual"` | `"auto"` | Controls when **Source → Target** sync runs. `auto` mirrors keys when `.env` is saved; `manual` requires the command. Note: key names added to `.env` will appear in committed files. |
-| `envarchitex.diagnostics.envExample` | `"warning"` \| `"off"` | `"warning"` | Severity for variables missing from target template files. |
-| `envarchitex.diagnostics.envLocal` | `"info"` \| `"off"` | `"info"` | Severity for variables missing from local `.env`. |
-| `envarchitex.languages.enabled` | `string[]` | All 13 languages | Language IDs that EnvArchitex will scan. Remove languages you don't use to reduce noise. |
-| `envarchitex.typeInference.enabled` | `boolean` | `true` | Enable/disable type inference from usage context. When disabled, all variables default to `string`. |
-| `envarchitex.typeInference.emitTypeComment` | `boolean` | `true` | Append `# type: number` or `# type: boolean` inline comments when syncing non-string variables. |
-| `envarchitex.notifications.onSync` | `"always"` \| `"summary"` \| `"off"` | `"always"` | Controls notification popups after a sync. `always` shows per-sync notifications; `off` suppresses them entirely. |
-| `envarchitex.ignore.globs` | `string[]` | `["**/node_modules/**", "**/.venv/**", ...]` | Glob patterns for directories/files to skip during scans. Defaults include common vendor/build directories. |
-| `envarchitex.maxFileBytes` | `number` | `1048576` (1 MB) | Files larger than this byte size are skipped during scanning. |
+| `envarchitex.syncMappings` | `array` | `[{ "source": ".env", "targets": [".env.example"] }]` | Source ↔ target env file paths relative to each workspace folder root. |
+| `envarchitex.syncMode` | `"auto"` \| `"manual"` | `"auto"` | Controls **Code → Target** sync (`auto` on save, or `manual` via command / Quick Fix). |
+| `envarchitex.syncEnvFromExample.mode` | `"auto"` \| `"manual"` | `"auto"` | Controls **Target → Source** sync on target save or after target updates. |
+| `envarchitex.syncExampleFromEnv.mode` | `"auto"` \| `"manual"` | `"auto"` | Controls **Source → Target** key mirroring on source `.env` save. Values are never copied. |
+| `envarchitex.diagnostics.envExample` | `"warning"` \| `"off"` | `"warning"` | Severity of diagnostics for variables missing from target template files. |
+| `envarchitex.diagnostics.envLocal` | `"info"` \| `"off"` | `"info"` | Severity of diagnostics for variables missing from local source env files. |
+| `envarchitex.languages.enabled` | `string[]` | All 13 language IDs | Language IDs scanned by EnvArchitex (used for diagnostics, sync, and workspace discovery). |
+| `envarchitex.typeInference.enabled` | `boolean` | `true` | Infer `string` / `number` / `boolean` types from AST usage context and defaults. |
+| `envarchitex.typeInference.emitTypeComment` | `boolean` | `true` | Append `# type: number` / `# type: boolean` inline comments for non-string variables. |
+| `envarchitex.notifications.onSync` | `"always"` \| `"summary"` \| `"off"` | `"always"` | Notification behavior: per-file (`always`), single batch toast (`summary`), or disabled (`off`). |
+| `envarchitex.ignore.globs` | `string[]` | `["**/node_modules/**", "**/.venv/**", "**/dist/**", "**/build/**", "**/out/**", "**/target/**", "**/vendor/**", "**/.gradle/**", "**/bin/**", "**/obj/**"]` | Workspace-relative (or explicit absolute) globs to skip, supporting `**/`, `*`, `?`, nested `{a,b}` braces, and case-insensitive matching on Windows. |
+| `envarchitex.maxFileBytes` | `number` | `1048576` | Skip source files larger than this byte threshold (1 MB default). |
 
 ---
 
-## Building from Source
+## How It Works
+
+```
+┌───────────────┐   ┌───────────────┐   ┌─────────────────────┐   ┌─────────────────────┐
+│ Source Files  │──▶│ ParserManager │──▶│ EnvReferenceScanner │──▶│ TypeInferenceEngine │
+│ (13 langs)    │   │ (bundled WASM)│   │ (versioned LRU)     │   │ (AST + defaults)    │
+└───────────────┘   └───────────────┘   └─────────────────────┘   └─────────────────────┘
+                                                   │                         │
+                                                   ▼                         ▼
+┌───────────────┐   ┌───────────────┐   ┌─────────────────────┐   ┌─────────────────────┐
+│ FileFilter    │──▶│ EnvWorkspace  │◀──│ Diagnostic          │   │ AutoSyncCoordinator │
+│ (globMatcher) │   │ (env watchers)│   │ Orchestrator        │   │ + EnvExampleWriter  │
+└───────────────┘   └───────────────┘   └─────────────────────┘   │ (KeyedMutex+Parser) │
+                                                   │              └─────────────────────┘
+                                                   ▼                         │
+                                        ┌─────────────────────┐              ▼
+                                        │ Squiggles & Quick   │   ┌─────────────────────┐
+                                        │ Fixes               │   │ .env / .env.example │
+                                        └─────────────────────┘   └─────────────────────┘
+```
+
+- **Bundled Runtime & Grammars:** `esbuild` bundles `web-tree-sitter.cjs` directly into `dist/extension.js` and copies `web-tree-sitter.wasm` plus 11 `tree-sitter-*.wasm` grammars into `dist/resources/`.
+- **Filtering & Performance:** `FileFilter` + `globMatcher` compile ignore globs once per config change; `EnvReferenceScanner` maintains a 64-entry LRU cache; `DiagnosticOrchestrator` debounces edits (300 ms), coalesces env changes (50 ms), and caches closed-file scans by `(mtime, size)`; and `AutoSyncCoordinator` serializes writes per URI through `KeyedMutex`.
+
+---
+
+## Building, Testing & Packaging
+
+Run inside `envarchitex/`:
 
 ```bash
 # Install dependencies
 npm install
 
-# Compile (type-check + lint + esbuild)
+# Type-check, lint, and build development bundle (dist/extension.js + WASM resources)
 npm run compile
 
-# Or watch for changes during development
-npm run watch
+# Run standalone Mocha unit & Tree-sitter grammar tests
+npm run test:unit
+
+# Build minified production bundle (strips sourcemaps)
+npm run package
+
+# Create a self-contained .vsix package
+npx @vscode/vsce package
 ```
 
-Press **F5** in VS Code to launch an Extension Development Host with the extension loaded.
+Press **F5** in VS Code with `envarchitex/` open to launch an Extension Development Host.
