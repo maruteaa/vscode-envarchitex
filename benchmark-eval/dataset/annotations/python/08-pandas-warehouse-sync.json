@@ -1,0 +1,75 @@
+{
+  "file": "python/08-pandas-warehouse-sync.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "pandas warehouse sync (modeled on pandas-dev/pandas)",
+  "references": [
+    {
+      "key": "WAREHOUSE_DSN",
+      "line": 7,
+      "column": 20,
+      "type": "string",
+      "context": "os.environ[\"WAREHOUSE_DSN\"]"
+    },
+    {
+      "key": "WAREHOUSE_QUERY_TIMEOUT_SEC",
+      "line": 8,
+      "column": 28,
+      "type": "number",
+      "context": "int(os.environ[\"WAREHOUSE_QUERY_TIMEOUT_SEC\"])"
+    },
+    {
+      "key": "WAREHOUSE_MAX_RETRIES",
+      "line": 9,
+      "column": 18,
+      "type": "number",
+      "context": "os.getenv(\"WAREHOUSE_MAX_RETRIES\", 3)"
+    },
+    {
+      "key": "WAREHOUSE_DRY_RUN",
+      "line": 10,
+      "column": 14,
+      "type": "boolean",
+      "context": "os.environ.get(\"WAREHOUSE_DRY_RUN\", \"false\")"
+    },
+    {
+      "key": "WAREHOUSE_STAGING_SCHEMA",
+      "line": 11,
+      "column": 21,
+      "type": "string",
+      "context": "os.getenv(\"WAREHOUSE_STAGING_SCHEMA\", \"staging\")"
+    },
+    {
+      "key": "WAREHOUSE_UPLOAD_BATCH",
+      "line": 12,
+      "column": 16,
+      "type": "number",
+      "context": "raw_batch = os.getenv(\"WAREHOUSE_UPLOAD_BATCH\"); upload_batch = int(raw_batch or \"1000\")"
+    },
+    {
+      "key": "ETL_CHUNK_SIZE",
+      "line": 27,
+      "column": 15,
+      "type": "number",
+      "context": "int(os.getenv(\"ETL_CHUNK_SIZE\", \"50000\"))"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "WAREHOUSE_DSN": "string",
+    "WAREHOUSE_QUERY_TIMEOUT_SEC": "number",
+    "WAREHOUSE_MAX_RETRIES": "number",
+    "WAREHOUSE_DRY_RUN": "boolean",
+    "WAREHOUSE_STAGING_SCHEMA": "string",
+    "WAREHOUSE_UPLOAD_BATCH": "number",
+    "ETL_CHUNK_SIZE": "number"
+  },
+  "negativeTraps": [
+    {
+      "key": "WAREHOUSE_TEMP_KEY",
+      "line": 15,
+      "trapType": "comment",
+      "snippet": "# Do not read os.getenv('WAREHOUSE_TEMP_KEY')"
+    }
+  ]
+}

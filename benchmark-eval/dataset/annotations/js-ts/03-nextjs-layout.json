@@ -1,0 +1,75 @@
+{
+  "file": "js-ts/03-nextjs-layout.tsx",
+  "languageId": "typescriptreact",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Next.js App Router TSX (modeled on vercel/next.js)",
+  "references": [
+    {
+      "key": "NODE_ENV",
+      "line": 9,
+      "column": 17,
+      "type": "string",
+      "context": "process.env.NODE_ENV === 'production'"
+    },
+    {
+      "key": "NEXT_PUBLIC_APP_NAME",
+      "line": 10,
+      "column": 18,
+      "type": "string",
+      "context": "process.env.NEXT_PUBLIC_APP_NAME || 'EnvArchitex Console'"
+    },
+    {
+      "key": "NEXT_PUBLIC_API_URL",
+      "line": 11,
+      "column": 21,
+      "type": "string",
+      "context": "const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL;"
+    },
+    {
+      "key": "NEXT_PUBLIC_ENABLE_ANALYTICS",
+      "line": 12,
+      "column": 27,
+      "type": "boolean",
+      "context": "process.env.NEXT_PUBLIC_ENABLE_ANALYTICS === 'true'"
+    },
+    {
+      "key": "NEXT_PUBLIC_TRACE_SAMPLE_RATE",
+      "line": 13,
+      "column": 39,
+      "type": "number",
+      "context": "Number.parseFloat(process.env.NEXT_PUBLIC_TRACE_SAMPLE_RATE || '0.1')"
+    },
+    {
+      "key": "NEXT_PUBLIC_MAX_BREADCRUMBS",
+      "line": 14,
+      "column": 25,
+      "type": "number",
+      "context": "process.env.NEXT_PUBLIC_MAX_BREADCRUMBS ?? 50"
+    },
+    {
+      "key": "NEXT_PUBLIC_MAINTENANCE_MODE",
+      "line": 15,
+      "column": 26,
+      "type": "boolean",
+      "context": "process.env['NEXT_PUBLIC_MAINTENANCE_MODE'] === 'true'"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "NODE_ENV": "string",
+    "NEXT_PUBLIC_APP_NAME": "string",
+    "NEXT_PUBLIC_API_URL": "string",
+    "NEXT_PUBLIC_ENABLE_ANALYTICS": "boolean",
+    "NEXT_PUBLIC_TRACE_SAMPLE_RATE": "number",
+    "NEXT_PUBLIC_MAX_BREADCRUMBS": "number",
+    "NEXT_PUBLIC_MAINTENANCE_MODE": "boolean"
+  },
+  "negativeTraps": [
+    {
+      "key": "NEXT_PUBLIC_BANNER_PREVIEW",
+      "line": 16,
+      "trapType": "string_literal",
+      "snippet": "const bannerHint = 'Set process.env.NEXT_PUBLIC_BANNER_PREVIEW to preview banners';"
+    }
+  ]
+}

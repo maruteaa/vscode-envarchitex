@@ -1,0 +1,17 @@
+{
+  "name": "envarchitex-benchmark-eval",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reproducible empirical evaluation suite (accuracy, performance benchmarks, and VS Code E2E black-box tests) for EnvArchitex.",
+  "scripts": {
+    "check-types": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint accuracy benchmarks blackbox",
+    "build": "node build-eval.mjs",
+    "eval:accuracy": "npm run build && node dist-eval/runAccuracy.cjs",
+    "bench:fixtures": "npm run build && node dist-eval/generateFixtures.cjs",
+    "bench": "npm run bench:fixtures && node --expose-gc dist-eval/runBench.cjs && node dist-eval/plotChart.cjs",
+    "test:unit": "mocha --ui tdd ../out/test/*.test.js",
+    "test:blackbox": "npm run build && node out/blackbox/runBlackbox.js",
+    "test": "npm run test:blackbox"
+  }
+}

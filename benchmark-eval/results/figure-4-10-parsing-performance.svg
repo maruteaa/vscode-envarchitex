@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="740" viewBox="0 0 1600 740" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="800" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1e293b">Figure 4.10: EnvArchitex Tree-sitter Parsing &amp; Cache Performance (n = 10 iterations)</text>
+<text x="800" y="52" text-anchor="middle" font-size="12" fill="#64748b">Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz | Node v24.13.1 | web-tree-sitter ^0.26.8</text>
+<text x="410" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Panel A: Cold vs. Warm Full Parse vs. Cached Hit (Log Scale)</text>
+<line x1="95" y1="620" x2="725" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="624" text-anchor="end" font-size="11" fill="#334155">0.001</text>
+<line x1="95" y1="544.2857142857143" x2="725" y2="544.2857142857143" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="548.2857142857143" text-anchor="end" font-size="11" fill="#334155">0.01</text>
+<line x1="95" y1="468.57142857142856" x2="725" y2="468.57142857142856" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="472.57142857142856" text-anchor="end" font-size="11" fill="#334155">0.1</text>
+<line x1="95" y1="392.8571428571429" x2="725" y2="392.8571428571429" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="396.8571428571429" text-anchor="end" font-size="11" fill="#334155">1</text>
+<line x1="95" y1="317.14285714285717" x2="725" y2="317.14285714285717" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="321.14285714285717" text-anchor="end" font-size="11" fill="#334155">10</text>
+<line x1="95" y1="241.42857142857144" x2="725" y2="241.42857142857144" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="245.42857142857144" text-anchor="end" font-size="11" fill="#334155">100</text>
+<line x1="95" y1="165.71428571428572" x2="725" y2="165.71428571428572" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="169.71428571428572" text-anchor="end" font-size="11" fill="#334155">1000</text>
+<line x1="95" y1="90" x2="725" y2="90" stroke="#e2e8f0" stroke-width="1"/>
+<text x="87" y="94" text-anchor="end" font-size="11" fill="#334155">10000</text>
+<line x1="173.75" y1="90" x2="173.75" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="173.75" y="640" text-anchor="middle" font-size="11" fill="#334155">10</text>
+<line x1="252.5" y1="90" x2="252.5" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="252.5" y="640" text-anchor="middle" font-size="11" fill="#334155">100</text>
+<line x1="331.25" y1="90" x2="331.25" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="331.25" y="640" text-anchor="middle" font-size="11" fill="#334155">1k</text>
+<line x1="410" y1="90" x2="410" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="410" y="640" text-anchor="middle" font-size="11" fill="#334155">10k</text>
+<line x1="488.75" y1="90" x2="488.75" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="488.75" y="640" text-anchor="middle" font-size="11" fill="#334155">100k</text>
+<line x1="567.5" y1="90" x2="567.5" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="567.5" y="640" text-anchor="middle" font-size="11" fill="#334155">Cache 1k</text>
+<line x1="646.25" y1="90" x2="646.25" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="646.25" y="640" text-anchor="middle" font-size="11" fill="#334155">Cache 10k</text>
+<line x1="95" y1="90" x2="95" y2="620" stroke="#334155" stroke-width="1.5"/>
+<line x1="95" y1="620" x2="725" y2="620" stroke="#334155" stroke-width="1.5"/>
+<line x1="95" y1="218.63630032829855" x2="725" y2="218.63630032829855" stroke="#d97706" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="105" y="212.63630032829855" font-size="11" font-weight="600" fill="#d97706">NFR-02 Warm 1k Limit (200 ms)</text>
+<line x1="95" y1="264.2208425288443" x2="725" y2="264.2208425288443" stroke="#d97706" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="105" y="258.2208425288443" font-size="11" font-weight="600" fill="#d97706">NFR-02 Cached Limit (50 ms)</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2.5" points="173.75,235.96095909479646 252.5,235.24606253936793 331.25,226.99856639885223 410,195.77235330014855 488.75,138.01607828777537"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="173.75,386.99653562985577 252.5,356.4513212123532 331.25,293.54782852195757 410,218.9726595942903 488.75,140.95135971235698"/>
+<polyline fill="none" stroke="#059669" stroke-width="2.5" points="567.5,554.186741220369 646.25,579.9534498361204"/>
+<circle cx="173.75" cy="235.96095909479646" r="4.5" fill="#dc2626"/>
+<text x="173.75" y="225.96095909479646" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">118.1 ms</text>
+<circle cx="252.5" cy="235.24606253936793" r="4.5" fill="#dc2626"/>
+<text x="252.5" y="225.24606253936793" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">120.7 ms</text>
+<circle cx="331.25" cy="226.99856639885223" r="4.5" fill="#dc2626"/>
+<text x="331.25" y="216.99856639885223" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">155.1 ms</text>
+<circle cx="410" cy="195.77235330014855" r="4.5" fill="#dc2626"/>
+<text x="410" y="185.77235330014855" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">400.9 ms</text>
+<circle cx="488.75" cy="138.01607828777537" r="4.5" fill="#dc2626"/>
+<text x="488.75" y="128.01607828777537" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">2321.8 ms</text>
+<circle cx="173.75" cy="386.99653562985577" r="4.5" fill="#2563eb"/>
+<text x="173.75" y="404.99653562985577" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">1.20 ms</text>
+<circle cx="252.5" cy="356.4513212123532" r="4.5" fill="#2563eb"/>
+<text x="252.5" y="374.4513212123532" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">3.03 ms</text>
+<circle cx="331.25" cy="293.54782852195757" r="4.5" fill="#2563eb"/>
+<text x="331.25" y="311.54782852195757" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">20.49 ms</text>
+<circle cx="410" cy="218.9726595942903" r="4.5" fill="#2563eb"/>
+<text x="410" y="236.9726595942903" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">197.96 ms</text>
+<circle cx="488.75" cy="140.95135971235698" r="4.5" fill="#2563eb"/>
+<text x="488.75" y="158.95135971235698" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">2123.53 ms</text>
+<rect x="563" y="549.686741220369" width="9" height="9" fill="#059669"/>
+<text x="567.5" y="543.186741220369" text-anchor="middle" font-size="10" font-weight="700" fill="#059669">0.007 ms</text>
+<rect x="641.75" y="575.4534498361204" width="9" height="9" fill="#059669"/>
+<text x="646.25" y="568.9534498361204" text-anchor="middle" font-size="10" font-weight="700" fill="#059669">0.003 ms</text>
+<text x="1210" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Panel B: Warm Full Parse O(n) Linear Scaling (10 - 100k LOC)</text>
+<line x1="895" y1="620" x2="1525" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="887" y="624" text-anchor="end" font-size="11" fill="#334155">0</text>
+<line x1="895" y1="514" x2="1525" y2="514" stroke="#e2e8f0" stroke-width="1"/>
+<text x="887" y="518" text-anchor="end" font-size="11" fill="#334155">600</text>
+<line x1="895" y1="408" x2="1525" y2="408" stroke="#e2e8f0" stroke-width="1"/>
+<text x="887" y="412" text-anchor="end" font-size="11" fill="#334155">1200</text>
+<line x1="895" y1="302" x2="1525" y2="302" stroke="#e2e8f0" stroke-width="1"/>
+<text x="887" y="306" text-anchor="end" font-size="11" fill="#334155">1800</text>
+<line x1="895" y1="196" x2="1525" y2="196" stroke="#e2e8f0" stroke-width="1"/>
+<text x="887" y="200" text-anchor="end" font-size="11" fill="#334155">2400</text>
+<line x1="895" y1="90" x2="1525" y2="90" stroke="#e2e8f0" stroke-width="1"/>
+<text x="887" y="94" text-anchor="end" font-size="11" fill="#334155">3000</text>
+<line x1="895" y1="90" x2="895" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="895" y="640" text-anchor="middle" font-size="11" fill="#334155">0</text>
+<line x1="1015" y1="90" x2="1015" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="1015" y="640" text-anchor="middle" font-size="11" fill="#334155">20k</text>
+<line x1="1135" y1="90" x2="1135" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="1135" y="640" text-anchor="middle" font-size="11" fill="#334155">40k</text>
+<line x1="1255" y1="90" x2="1255" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="1255" y="640" text-anchor="middle" font-size="11" fill="#334155">60k</text>
+<line x1="1375" y1="90" x2="1375" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="1375" y="640" text-anchor="middle" font-size="11" fill="#334155">80k</text>
+<line x1="1495" y1="90" x2="1495" y2="620" stroke="#e2e8f0" stroke-width="1"/>
+<text x="1495" y="640" text-anchor="middle" font-size="11" fill="#334155">100k</text>
+<line x1="895" y1="90" x2="895" y2="620" stroke="#334155" stroke-width="1.5"/>
+<line x1="895" y1="620" x2="1525" y2="620" stroke="#334155" stroke-width="1.5"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="895.06,619.7888656666667 895.6,619.4654526000002 901,616.3793456333331 955,585.0262557666667 1495,244.84380006666697"/>
+<circle cx="895.06" cy="619.7888656666667" r="4.5" fill="#2563eb"/>
+<circle cx="895.6" cy="619.4654526000002" r="4.5" fill="#2563eb"/>
+<circle cx="901" cy="616.3793456333331" r="4.5" fill="#2563eb"/>
+<text x="901" y="606.3793456333331" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">1k: 20.5 ms</text>
+<circle cx="955" cy="585.0262557666667" r="4.5" fill="#2563eb"/>
+<text x="955" y="575.0262557666667" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">10k: 198.0 ms</text>
+<circle cx="1495" cy="244.84380006666697" r="4.5" fill="#2563eb"/>
+<text x="1495" y="234.84380006666697" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">100k: 2123.5 ms</text>
+<text x="410" y="670" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">File Size / Mode</text>
+<text x="1210" y="670" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Source File Size (Lines of Code)</text>
+</svg>

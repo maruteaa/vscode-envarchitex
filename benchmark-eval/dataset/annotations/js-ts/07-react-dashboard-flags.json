@@ -1,0 +1,67 @@
+{
+  "file": "js-ts/07-react-dashboard-flags.jsx",
+  "languageId": "javascriptreact",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "React JSX flags (modeled on facebook/create-react-app)",
+  "references": [
+    {
+      "key": "NODE_ENV",
+      "line": 5,
+      "column": 16,
+      "type": "string",
+      "context": "process.env.NODE_ENV !== 'production'"
+    },
+    {
+      "key": "REACT_APP_PAGE_SIZE",
+      "line": 6,
+      "column": 28,
+      "type": "number",
+      "context": "parseInt(process.env.REACT_APP_PAGE_SIZE, 10) || 25"
+    },
+    {
+      "key": "REACT_APP_BETA_CHARTS",
+      "line": 7,
+      "column": 27,
+      "type": "boolean",
+      "context": "process.env.REACT_APP_BETA_CHARTS === 'true'"
+    },
+    {
+      "key": "REACT_APP_SUPPORT_EMAIL",
+      "line": 8,
+      "column": 23,
+      "type": "string",
+      "context": "process.env.REACT_APP_SUPPORT_EMAIL || 'help@example.com'"
+    },
+    {
+      "key": "REACT_APP_POLL_INTERVAL_MS",
+      "line": 9,
+      "column": 25,
+      "type": "number",
+      "context": "process.env.REACT_APP_POLL_INTERVAL_MS ?? 5000"
+    },
+    {
+      "key": "REACT_APP_SHOW_DEPRECATION",
+      "line": 10,
+      "column": 21,
+      "type": "boolean",
+      "context": "process.env['REACT_APP_SHOW_DEPRECATION'] !== 'false'"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "NODE_ENV": "string",
+    "REACT_APP_PAGE_SIZE": "number",
+    "REACT_APP_BETA_CHARTS": "boolean",
+    "REACT_APP_SUPPORT_EMAIL": "string",
+    "REACT_APP_POLL_INTERVAL_MS": "number",
+    "REACT_APP_SHOW_DEPRECATION": "boolean"
+  },
+  "negativeTraps": [
+    {
+      "key": "REACT_APP_UNUSED_DOCS",
+      "line": 11,
+      "trapType": "string_literal",
+      "snippet": "const docsHint = 'Update process.env.REACT_APP_UNUSED_DOCS in .env.local';"
+    }
+  ]
+}

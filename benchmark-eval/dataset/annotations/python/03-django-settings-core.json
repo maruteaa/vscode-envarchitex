@@ -1,0 +1,88 @@
+{
+  "file": "python/03-django-settings-core.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Django core settings (modeled on django/django)",
+  "references": [
+    {
+      "key": "DJANGO_SECRET_KEY",
+      "line": 6,
+      "column": 17,
+      "type": "string",
+      "context": "os.environ['DJANGO_SECRET_KEY']"
+    },
+    {
+      "key": "DJANGO_DEBUG",
+      "line": 7,
+      "column": 12,
+      "type": "boolean",
+      "context": "os.getenv('DJANGO_DEBUG', 'False')"
+    },
+    {
+      "key": "DJANGO_ALLOWED_HOSTS",
+      "line": 8,
+      "column": 20,
+      "type": "string",
+      "context": "os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost')"
+    },
+    {
+      "key": "DJANGO_DB_CONN_MAX_AGE",
+      "line": 9,
+      "column": 23,
+      "type": "number",
+      "context": "int(os.getenv('DJANGO_DB_CONN_MAX_AGE', '60'))"
+    },
+    {
+      "key": "DJANGO_SECURE_SSL_REDIRECT",
+      "line": 10,
+      "column": 19,
+      "type": "boolean",
+      "context": "os.environ.get('DJANGO_SECURE_SSL_REDIRECT') == 'true'"
+    },
+    {
+      "key": "DJANGO_DB_ENGINE",
+      "line": 11,
+      "column": 16,
+      "type": "string",
+      "context": "os.getenv(\"\"\"DJANGO_DB_ENGINE\"\"\")"
+    },
+    {
+      "key": "DJANGO_ENV",
+      "line": 12,
+      "column": 14,
+      "type": "string",
+      "context": "os.getenv('DJANGO_ENV') == 'production'"
+    },
+    {
+      "key": "DJANGO_DEBUG",
+      "line": 30,
+      "column": 11,
+      "type": "boolean",
+      "context": "os.getenv('DJANGO_DEBUG', 'False') == 'true'"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "DJANGO_SECRET_KEY": "string",
+    "DJANGO_DEBUG": "boolean",
+    "DJANGO_ALLOWED_HOSTS": "string",
+    "DJANGO_DB_CONN_MAX_AGE": "number",
+    "DJANGO_SECURE_SSL_REDIRECT": "boolean",
+    "DJANGO_DB_ENGINE": "string",
+    "DJANGO_ENV": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "DJANGO_OLD_KEY",
+      "line": 14,
+      "trapType": "comment",
+      "snippet": "# Comment trap: os.environ['DJANGO_OLD_KEY']"
+    },
+    {
+      "key": "DJANGO_SETTINGS_HINT",
+      "line": 15,
+      "trapType": "string_literal",
+      "snippet": "docs_msg = \"Override os.environ.get('DJANGO_SETTINGS_HINT') only locally\""
+    }
+  ]
+}

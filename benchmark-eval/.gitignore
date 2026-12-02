@@ -1,0 +1,6 @@
+node_modules/
+dist-eval/
+out/
+benchmarks/fixtures/
+.vscode-test/
+.test-workspace/

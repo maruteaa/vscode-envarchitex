@@ -1,0 +1,81 @@
+{
+  "file": "js-ts/10-node-cli-migrator.ts",
+  "languageId": "typescript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Node.js TS migrator CLI (modeled on prisma/prisma)",
+  "references": [
+    {
+      "key": "MIGRATOR_DB_URL",
+      "line": 13,
+      "column": 4,
+      "type": "string",
+      "context": "const { MIGRATOR_DB_URL, ... } = process.env;"
+    },
+    {
+      "key": "MIGRATOR_BATCH_SIZE",
+      "line": 14,
+      "column": 4,
+      "type": "number",
+      "context": "MIGRATOR_BATCH_SIZE = 500"
+    },
+    {
+      "key": "MIGRATOR_DRY_RUN",
+      "line": 15,
+      "column": 4,
+      "type": "boolean",
+      "context": "MIGRATOR_DRY_RUN = true"
+    },
+    {
+      "key": "MIGRATOR_LOCK_TIMEOUT_MS",
+      "line": 18,
+      "column": 40,
+      "type": "number",
+      "context": "Number.parseInt(process.env.MIGRATOR_LOCK_TIMEOUT_MS, 10)"
+    },
+    {
+      "key": "MIGRATOR_ALLOW_DESTRUCTIVE",
+      "line": 19,
+      "column": 27,
+      "type": "boolean",
+      "context": "process.env['MIGRATOR_ALLOW_DESTRUCTIVE'] === 'true'"
+    },
+    {
+      "key": "MIGRATOR_SCHEMA",
+      "line": 20,
+      "column": 21,
+      "type": "string",
+      "context": "process.env.MIGRATOR_SCHEMA || 'public'"
+    },
+    {
+      "key": "DATABASE_URL",
+      "line": 27,
+      "column": 36,
+      "type": "string",
+      "context": "MIGRATOR_DB_URL || process.env.DATABASE_URL || ''"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "MIGRATOR_DB_URL": "string",
+    "MIGRATOR_BATCH_SIZE": "number",
+    "MIGRATOR_DRY_RUN": "boolean",
+    "MIGRATOR_LOCK_TIMEOUT_MS": "number",
+    "MIGRATOR_ALLOW_DESTRUCTIVE": "boolean",
+    "MIGRATOR_SCHEMA": "string",
+    "DATABASE_URL": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "MIGRATOR_V1_DSN",
+      "line": 22,
+      "trapType": "comment",
+      "snippet": "/* Ignore legacy process.env.MIGRATOR_V1_DSN */"
+    },
+    {
+      "key": "MIGRATOR_MASKED",
+      "line": 23,
+      "trapType": "regex_literal",
+      "snippet": "const maskRe = /process\\.env\\.MIGRATOR_MASKED/;"
+    }
+  ]
+}

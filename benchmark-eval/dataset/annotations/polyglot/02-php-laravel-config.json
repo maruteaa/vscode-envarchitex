@@ -1,0 +1,97 @@
+{
+  "file": "polyglot/02-php-laravel-config.php",
+  "languageId": "php",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "PHP Laravel config",
+  "references": [
+    {
+      "key": "APP_NAME",
+      "line": 6,
+      "column": 18,
+      "type": "string",
+      "context": "env('APP_NAME', 'EnvArchitex')"
+    },
+    {
+      "key": "APP_DEBUG",
+      "line": 7,
+      "column": 15,
+      "type": "boolean",
+      "context": "env('APP_DEBUG', false)"
+    },
+    {
+      "key": "CACHE_TTL",
+      "line": 8,
+      "column": 19,
+      "type": "number",
+      "context": "env('CACHE_TTL', 3600)"
+    },
+    {
+      "key": "APP_PORT",
+      "line": 9,
+      "column": 21,
+      "type": "number",
+      "context": "intval(getenv('APP_PORT'))"
+    },
+    {
+      "key": "RATE_LIMIT_FACTOR",
+      "line": 10,
+      "column": 29,
+      "type": "number",
+      "context": "floatval(getenv('RATE_LIMIT_FACTOR'))"
+    },
+    {
+      "key": "STRICT_SSL",
+      "line": 11,
+      "column": 28,
+      "type": "boolean",
+      "context": "boolval(env('STRICT_SSL'))"
+    },
+    {
+      "key": "EXTERNAL_API_KEY",
+      "line": 12,
+      "column": 17,
+      "type": "string",
+      "context": "getenv('EXTERNAL_API_KEY', true)"
+    },
+    {
+      "key": "QUEUE_CONNECTION",
+      "line": 13,
+      "column": 22,
+      "type": "string",
+      "context": "$_ENV['QUEUE_CONNECTION']"
+    },
+    {
+      "key": "AWS_DEFAULT_REGION",
+      "line": 14,
+      "column": 23,
+      "type": "string",
+      "context": "$_SERVER['AWS_DEFAULT_REGION']"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "APP_NAME": "string",
+    "APP_DEBUG": "boolean",
+    "CACHE_TTL": "number",
+    "APP_PORT": "number",
+    "RATE_LIMIT_FACTOR": "number",
+    "STRICT_SSL": "boolean",
+    "EXTERNAL_API_KEY": "string",
+    "QUEUE_CONNECTION": "string",
+    "AWS_DEFAULT_REGION": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "PHP_LEGACY_KEY",
+      "line": 3,
+      "trapType": "comment",
+      "snippet": "/* Legacy: getenv('PHP_LEGACY_KEY') */"
+    },
+    {
+      "key": "FAKE_PHP_VAR",
+      "line": 15,
+      "trapType": "string_literal",
+      "snippet": "'doc_hint' => \"Ensure env('FAKE_PHP_VAR') is set in production\","
+    }
+  ]
+}

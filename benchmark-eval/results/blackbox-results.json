@@ -1,0 +1,152 @@
+{
+  "generatedAtUtc": "2026-12-02T08:58:15.758Z",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "cases": [
+    {
+      "id": "TC-01",
+      "description": "Deteksi process.env.PORT dalam parseInt() di JavaScript & inferensi tipe number",
+      "expected": "Warning diagnostic 'Environment variable 'PORT' is missing from .env.example.' dan hasil sync 'PORT= # type: number'",
+      "actual": "Diagnostic Warning=\"Environment variable 'PORT' is missing from .env.example.\"; .env.example=\"# Added by EnvArchitex | PORT= # type: number\"",
+      "status": "Pass",
+      "durationMs": 720
+    },
+    {
+      "id": "TC-02",
+      "description": "Deteksi process.env.DATABASE_URL polos di TypeScript & default tipe string",
+      "expected": "Warning diagnostic pada range member expression dan hasil sync DATABASE_URL=\"\"",
+      "actual": "Range=0:10-34; .env.example contains DATABASE_URL=\"\"",
+      "status": "Pass",
+      "durationMs": 675
+    },
+    {
+      "id": "TC-03",
+      "description": "Deteksi bracket notation process.env[\"X\"] dan destructuring dengan default di TypeScript",
+      "expected": "3 Warning diagnostics pada range X, PORT, HOST dan sync menghasilkan X=\"\", PORT= # type: number, HOST=\"\"",
+      "actual": "3 warnings at lines [1,2,2]; synced X=\"\", PORT= # type: number, HOST=\"\" (57 bytes)",
+      "status": "Pass",
+      "durationMs": 218
+    },
+    {
+      "id": "TC-04",
+      "description": "Deteksi seragam di 9 bahasa polyglot (Python, PHP, Ruby, Go, Rust, Java, C#, C, C++)",
+      "expected": "Seluruh 9 berkas bahasa memunculkan Warning diagnostic missing-from-example",
+      "actual": "Verified 9/9 languages: s.py:PY_KEY, s.php:PHP_KEY, s.rb:RB_KEY, s.go:GO_KEY, s.rs:RS_KEY, S.java:JAVA_KEY, S.cs:CS_KEY, s.c:C_KEY, s.cpp:CPP_KEY",
+      "status": "Pass",
+      "durationMs": 2580
+    },
+    {
+      "id": "TC-05",
+      "description": "String default pada Python/Ruby tidak menimpa parent numeric cast",
+      "expected": "int(os.getenv(\"PORT_PY\", \"8080\")) dan ENV.fetch(\"PORT_RB\", \"3000\").to_i disimpulkan bertipe number",
+      "actual": "Synced: PORT_PY= # type: number | PORT_RB= # type: number",
+      "status": "Pass",
+      "durationMs": 608
+    },
+    {
+      "id": "TC-06",
+      "description": "PHP getenv($name, true) mengabaikan flag $local_only sebagai tipe boolean",
+      "expected": "API_KEY tetap disimpulkan sebagai string (API_KEY=\"\")",
+      "actual": "Synced API_KEY=\"\" without boolean misclassification",
+      "status": "Pass",
+      "durationMs": 461
+    },
+    {
+      "id": "TC-07",
+      "description": "Penolakan false positive pada komentar, string literal, dan regex literal JS",
+      "expected": "0 EnvArchitex diagnostics setelah melewati debounce",
+      "actual": "Observed 0 EnvArchitex diagnostics after 700ms",
+      "status": "Pass",
+      "durationMs": 788
+    },
+    {
+      "id": "TC-08",
+      "description": "Unary ! dan kondisi ternary JS tidak memicu false positive boolean",
+      "expected": "API_KEY dan FAST_MODE keduanya tetap bertipe string (\"\")",
+      "actual": "Both API_KEY=\"\" and FAST_MODE=\"\" inferred as string",
+      "status": "Pass",
+      "durationMs": 387
+    },
+    {
+      "id": "TC-09",
+      "description": "Fallback operator || dan ?? pada TypeScript menyimpulkan number dan boolean",
+      "expected": "A= # type: number dan B= # type: boolean pada .env.example",
+      "actual": "Synced A= # type: number and B= # type: boolean",
+      "status": "Pass",
+      "durationMs": 481
+    },
+    {
+      "id": "TC-10",
+      "description": "Rust chained .unwrap().parse::<T>() menyimpulkan number dan boolean (depth <= 8)",
+      "expected": "B= # type: number dan C= # type: boolean pada .env.example",
+      "actual": "Synced B= # type: number and C= # type: boolean",
+      "status": "Pass",
+      "durationMs": 194
+    },
+    {
+      "id": "TC-11",
+      "description": "Diagnostic missing-from-local ketika variabel ada di .env.example tetapi tidak di .env",
+      "expected": "Information diagnostic 'Environment variable 'ONLY_IN_EXAMPLE' has no value in local .env.'",
+      "actual": "Information diagnostic=\"Environment variable 'ONLY_IN_EXAMPLE' has no value in local .env.\" (0 missing-from-example warnings)",
+      "status": "Pass",
+      "durationMs": 724
+    },
+    {
+      "id": "TC-12",
+      "description": "Quick Fix lightbulb menawarkan aksi tunggal, batch, dan tambah ke .env lalu membersihkan diagnostic",
+      "expected": "CodeActions memuat Add single, Add 2 missing variables, dan Add to .env; eksekusi memperbarui file dan menghapus diagnostic",
+      "actual": "Offered 16 actions; executed batch .env.example + .env Quick Fixes; diagnostics cleared (0)",
+      "status": "Pass",
+      "durationMs": 11588
+    },
+    {
+      "id": "TC-13",
+      "description": "Format output EnvExampleWriter dengan header # Added by EnvArchitex dan inline type comments",
+      "expected": ".env.example memuat # Added by EnvArchitex, STR_VAR=\"\", NUM_VAR= # type: number, BOOL_VAR= # type: boolean",
+      "actual": "Formatted output verified (4 lines)",
+      "status": "Pass",
+      "durationMs": 449
+    },
+    {
+      "id": "TC-14",
+      "description": "Invariant keamanan NFR-01: nilai .env dan blok PEM multi-baris tidak pernah bocor ke .env.example",
+      "expected": ".env.example memuat key API_SECRET dan PRIVATE_KEY tanpa SECRET_MARKER_xyz123 atau baris PEM",
+      "actual": "Keys API_SECRET & PRIVATE_KEY synced with 0 secret/PEM leaks",
+      "status": "Pass",
+      "durationMs": 1128
+    },
+    {
+      "id": "TC-15",
+      "description": "Auto-sync three-way chaining: Code -> .env.example -> .env dan .env -> .env.example saat save",
+      "expected": "Save .js mengisi AUTO_KEY ke .env.example & .env; save .env menambah FROM_LOCAL=\"\" ke .env.example tanpa secret999",
+      "actual": "Chained Code->.env.example->.env for AUTO_KEY and .env->.env.example for FROM_LOCAL (secret999 excluded)",
+      "status": "Pass",
+      "durationMs": 2258
+    },
+    {
+      "id": "TC-16",
+      "description": "Dirty-buffer deferral: tidak menimpa .env.example yang memiliki unsaved edit hingga user menyimpannya",
+      "expected": ".env.example tidak ditimpa saat isDirty=true; DEFERRED_KEY otomatis ditulis setelah .env.example di-save",
+      "actual": "Deferred write while dirty; flushed DEFERRED_KEY=\"\" after user saved .env.example",
+      "status": "Pass",
+      "durationMs": 2096
+    },
+    {
+      "id": "TC-17",
+      "description": "Workspace-relative ignore globs tidak salah mengabaikan direktori induk bernama build/",
+      "expected": "c:/tmp/build/my-app/src/index.ts tidak di-ignore, sedangkan <workspace>/build/out.js di-ignore (0 diagnostics)",
+      "actual": "Parent build/ allowed (false), workspace build/out.js ignored (true), editor diagnostics=0",
+      "status": "Pass",
+      "durationMs": 783
+    },
+    {
+      "id": "TC-18",
+      "description": "Batch scanWorkspace, syncWorkspace lintas berkas tertutup, dan cancellation token handling",
+      "expected": "scanWorkspace mendiagnosis berkas tertutup, syncWorkspace menyinkronkan key, dan cancelled token berhenti bersih",
+      "actual": "scanWorkspace populated 3 closed files; syncWorkspace wrote WS_TS_KEY, WS_PY_PORT, WS_GO_KEY; cancelled runSyncBatch returned false",
+      "status": "Pass",
+      "durationMs": 1755
+    }
+  ]
+}

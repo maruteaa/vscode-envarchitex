@@ -1,0 +1,75 @@
+{
+  "file": "js-ts/06-nestjs-worker-queue.ts",
+  "languageId": "typescript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "NestJS worker queue (modeled on nestjs/nest)",
+  "references": [
+    {
+      "key": "QUEUE_BROKER_URL",
+      "line": 13,
+      "column": 4,
+      "type": "string",
+      "context": "const { QUEUE_BROKER_URL, ... } = process.env;"
+    },
+    {
+      "key": "WORKER_CONCURRENCY",
+      "line": 14,
+      "column": 4,
+      "type": "number",
+      "context": "WORKER_CONCURRENCY = 4"
+    },
+    {
+      "key": "WORKER_RETRY_LIMIT",
+      "line": 15,
+      "column": 4,
+      "type": "number",
+      "context": "WORKER_RETRY_LIMIT = 3"
+    },
+    {
+      "key": "ENABLE_DEAD_LETTER_QUEUE",
+      "line": 16,
+      "column": 4,
+      "type": "boolean",
+      "context": "ENABLE_DEAD_LETTER_QUEUE: deadLetterEnabled = true"
+    },
+    {
+      "key": "WORKER_BACKOFF_MS",
+      "line": 19,
+      "column": 31,
+      "type": "number",
+      "context": "parseFloat(process.env.WORKER_BACKOFF_MS)"
+    },
+    {
+      "key": "WORKER_QUEUE_NAME",
+      "line": 20,
+      "column": 20,
+      "type": "string",
+      "context": "process.env['WORKER_QUEUE_NAME'] || 'default-jobs'"
+    },
+    {
+      "key": "REDIS_URL",
+      "line": 26,
+      "column": 35,
+      "type": "string",
+      "context": "QUEUE_BROKER_URL || process.env.REDIS_URL || 'redis://localhost:6379'"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "QUEUE_BROKER_URL": "string",
+    "WORKER_CONCURRENCY": "number",
+    "WORKER_RETRY_LIMIT": "number",
+    "ENABLE_DEAD_LETTER_QUEUE": "boolean",
+    "WORKER_BACKOFF_MS": "number",
+    "WORKER_QUEUE_NAME": "string",
+    "REDIS_URL": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "WORKER_DISABLED_FLAG",
+      "line": 23,
+      "trapType": "comment",
+      "snippet": " * const dummy = process.env.WORKER_DISABLED_FLAG;"
+    }
+  ]
+}

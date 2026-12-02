@@ -1,0 +1,73 @@
+{
+  "file": "python/07-pandas-etl-pipeline.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "pandas batch ETL (modeled on pandas-dev/pandas)",
+  "references": [
+    {
+      "key": "ETL_INPUT_BUCKET",
+      "line": 6,
+      "column": 19,
+      "type": "string",
+      "context": "os.environ[\"ETL_INPUT_BUCKET\"]"
+    },
+    {
+      "key": "ETL_OUTPUT_PREFIX",
+      "line": 7,
+      "column": 20,
+      "type": "string",
+      "context": "os.getenv(\"ETL_OUTPUT_PREFIX\", \"curated/daily\")"
+    },
+    {
+      "key": "ETL_CHUNK_SIZE",
+      "line": 8,
+      "column": 21,
+      "type": "number",
+      "context": "int(os.getenv(\"ETL_CHUNK_SIZE\", \"50000\"))"
+    },
+    {
+      "key": "ETL_MAX_NULL_RATIO",
+      "line": 9,
+      "column": 29,
+      "type": "number",
+      "context": "float(os.environ.get(\"ETL_MAX_NULL_RATIO\", \"0.05\"))"
+    },
+    {
+      "key": "ETL_STRICT_SCHEMA",
+      "line": 10,
+      "column": 20,
+      "type": "boolean",
+      "context": "os.getenv(\"ETL_STRICT_SCHEMA\", \"True\") == \"True\""
+    },
+    {
+      "key": "ETL_PARQUET_COMPRESSION",
+      "line": 11,
+      "column": 18,
+      "type": "string",
+      "context": "os.environ.get(\"ETL_PARQUET_COMPRESSION\", \"snappy\")"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "ETL_INPUT_BUCKET": "string",
+    "ETL_OUTPUT_PREFIX": "string",
+    "ETL_CHUNK_SIZE": "number",
+    "ETL_MAX_NULL_RATIO": "number",
+    "ETL_STRICT_SCHEMA": "boolean",
+    "ETL_PARQUET_COMPRESSION": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "ETL_LEGACY_PATH",
+      "line": 13,
+      "trapType": "comment",
+      "snippet": "# Ignored comment: os.environ['ETL_LEGACY_PATH']"
+    },
+    {
+      "key": "ETL_SAMPLE_BUCKET",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "hint = \"Use os.environ.get('ETL_SAMPLE_BUCKET') in test notebooks\""
+    }
+  ]
+}

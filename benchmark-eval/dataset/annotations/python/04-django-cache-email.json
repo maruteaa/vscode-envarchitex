@@ -1,0 +1,75 @@
+{
+  "file": "python/04-django-cache-email.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Django cache & email (modeled on django/django)",
+  "references": [
+    {
+      "key": "REDIS_CACHE_URL",
+      "line": 7,
+      "column": 22,
+      "type": "string",
+      "context": "os.getenv(\"REDIS_CACHE_URL\", \"redis://127.0.0.1:6379/0\")"
+    },
+    {
+      "key": "CACHE_DEFAULT_TIMEOUT",
+      "line": 8,
+      "column": 16,
+      "type": "number",
+      "context": "os.environ.get(\"CACHE_DEFAULT_TIMEOUT\", 300)"
+    },
+    {
+      "key": "EMAIL_HOST",
+      "line": 9,
+      "column": 17,
+      "type": "string",
+      "context": "os.environ[\"EMAIL_HOST\"]"
+    },
+    {
+      "key": "EMAIL_PORT",
+      "line": 10,
+      "column": 21,
+      "type": "number",
+      "context": "int(os.getenv(\"EMAIL_PORT\", \"587\"))"
+    },
+    {
+      "key": "EMAIL_USE_TLS",
+      "line": 11,
+      "column": 20,
+      "type": "boolean",
+      "context": "os.getenv(\"EMAIL_USE_TLS\", \"true\")"
+    },
+    {
+      "key": "ENABLE_SQL_TRACE",
+      "line": 12,
+      "column": 16,
+      "type": "boolean",
+      "context": "trace_raw = os.getenv(\"ENABLE_SQL_TRACE\", \"0\"); trace_raw.lower() in (\"1\", \"true\", \"yes\")"
+    },
+    {
+      "key": "DJANGO_ENV",
+      "line": 28,
+      "column": 11,
+      "type": "string",
+      "context": "os.getenv(\"DJANGO_ENV\") == \"production\""
+    }
+  ],
+  "uniqueVariableTypes": {
+    "REDIS_CACHE_URL": "string",
+    "CACHE_DEFAULT_TIMEOUT": "number",
+    "EMAIL_HOST": "string",
+    "EMAIL_PORT": "number",
+    "EMAIL_USE_TLS": "boolean",
+    "ENABLE_SQL_TRACE": "boolean",
+    "DJANGO_ENV": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "EMAIL_FAKE_PASSWORD",
+      "line": 15,
+      "trapType": "string_literal",
+      "snippet": "pattern = r\"os\\.getenv\\('EMAIL_FAKE_PASSWORD'\\)\""
+    }
+  ]
+}

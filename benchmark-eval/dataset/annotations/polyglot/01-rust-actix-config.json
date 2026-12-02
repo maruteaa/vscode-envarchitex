@@ -1,0 +1,71 @@
+{
+  "file": "polyglot/01-rust-actix-config.rs",
+  "languageId": "rust",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "Rust Actix-web config",
+  "references": [
+    {
+      "key": "BIND_HOST",
+      "line": 13,
+      "column": 15,
+      "type": "string",
+      "context": "std::env::var(\"BIND_HOST\").unwrap_or_else(...)"
+    },
+    {
+      "key": "BIND_PORT",
+      "line": 14,
+      "column": 20,
+      "type": "number",
+      "context": "let port: u16 = std::env::var(\"BIND_PORT\").unwrap().parse().unwrap();"
+    },
+    {
+      "key": "ACTIX_WORKERS",
+      "line": 15,
+      "column": 18,
+      "type": "number",
+      "context": "env::var(\"ACTIX_WORKERS\").unwrap().parse::<usize>().unwrap()"
+    },
+    {
+      "key": "ENABLE_TLS",
+      "line": 16,
+      "column": 22,
+      "type": "boolean",
+      "context": "std::env::var(\"ENABLE_TLS\").unwrap().parse::<bool>().unwrap()"
+    },
+    {
+      "key": "RUST_LOG",
+      "line": 17,
+      "column": 21,
+      "type": "string",
+      "context": "var(r#\"RUST_LOG\"#).unwrap_or_else(...)"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "BIND_HOST": "string",
+    "BIND_PORT": "number",
+    "ACTIX_WORKERS": "number",
+    "ENABLE_TLS": "boolean",
+    "RUST_LOG": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "LEGACY_RUST_PORT",
+      "line": 19,
+      "trapType": "comment",
+      "snippet": "// Non-env trap and comment trap: std::env::var(\"LEGACY_RUST_PORT\")"
+    },
+    {
+      "key": "NOT_AN_ENV_VAR",
+      "line": 20,
+      "trapType": "non_env_call",
+      "snippet": "let _other = config::var(\"NOT_AN_ENV_VAR\");"
+    },
+    {
+      "key": "FAKE_RUST_KEY",
+      "line": 21,
+      "trapType": "string_literal",
+      "snippet": "let _hint = \"Set std::env::var(\\\"FAKE_RUST_KEY\\\") for testing\";"
+    }
+  ]
+}

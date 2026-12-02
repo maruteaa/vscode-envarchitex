@@ -1,0 +1,67 @@
+{
+  "file": "js-ts/08-react-telemetry-provider.jsx",
+  "languageId": "javascriptreact",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "React JSX telemetry (modeled on sentry-javascript)",
+  "references": [
+    {
+      "key": "NODE_ENV",
+      "line": 7,
+      "column": 17,
+      "type": "string",
+      "context": "process.env.NODE_ENV === 'production'"
+    },
+    {
+      "key": "REACT_APP_SENTRY_DSN",
+      "line": 8,
+      "column": 14,
+      "type": "string",
+      "context": "const dsn = process.env.REACT_APP_SENTRY_DSN;"
+    },
+    {
+      "key": "REACT_APP_RELEASE_SHA",
+      "line": 9,
+      "column": 18,
+      "type": "string",
+      "context": "process.env[\"REACT_APP_RELEASE_SHA\"] || 'dev'"
+    },
+    {
+      "key": "REACT_APP_TELEMETRY_FLUSH_MS",
+      "line": 10,
+      "column": 31,
+      "type": "number",
+      "context": "Number(process.env.REACT_APP_TELEMETRY_FLUSH_MS)"
+    },
+    {
+      "key": "REACT_APP_TELEMETRY_DEBUG",
+      "line": 11,
+      "column": 33,
+      "type": "boolean",
+      "context": "Boolean(process.env.REACT_APP_TELEMETRY_DEBUG)"
+    },
+    {
+      "key": "REACT_APP_LOG_LEVEL",
+      "line": 12,
+      "column": 25,
+      "type": "string",
+      "context": "process.env.REACT_APP_LOG_LEVEL === 'verbose'"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "NODE_ENV": "string",
+    "REACT_APP_SENTRY_DSN": "string",
+    "REACT_APP_RELEASE_SHA": "string",
+    "REACT_APP_TELEMETRY_FLUSH_MS": "number",
+    "REACT_APP_TELEMETRY_DEBUG": "boolean",
+    "REACT_APP_LOG_LEVEL": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "REACT_APP_IGNORE_ME",
+      "line": 13,
+      "trapType": "regex_literal",
+      "snippet": "const samplePattern = /process\\.env\\.REACT_APP_IGNORE_ME/;"
+    }
+  ]
+}

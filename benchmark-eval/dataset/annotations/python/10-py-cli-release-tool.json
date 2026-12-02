@@ -1,0 +1,73 @@
+{
+  "file": "python/10-py-cli-release-tool.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Python release CLI (modeled on pypa/twine)",
+  "references": [
+    {
+      "key": "PYPI_API_TOKEN",
+      "line": 7,
+      "column": 17,
+      "type": "string",
+      "context": "os.environ[\"PYPI_API_TOKEN\"]"
+    },
+    {
+      "key": "RELEASE_SIGN_ARTIFACTS",
+      "line": 8,
+      "column": 26,
+      "type": "boolean",
+      "context": "bool(os.getenv(\"RELEASE_SIGN_ARTIFACTS\"))"
+    },
+    {
+      "key": "RELEASE_PARALLEL_UPLOADS",
+      "line": 9,
+      "column": 27,
+      "type": "number",
+      "context": "int(os.environ.get(\"RELEASE_PARALLEL_UPLOADS\", \"2\"))"
+    },
+    {
+      "key": "RELEASE_TAG_PREFIX",
+      "line": 10,
+      "column": 17,
+      "type": "string",
+      "context": "os.getenv(\"RELEASE_TAG_PREFIX\", \"v\")"
+    },
+    {
+      "key": "RELEASE_SKIP_EXISTING",
+      "line": 11,
+      "column": 20,
+      "type": "boolean",
+      "context": "os.environ.get(\"RELEASE_SKIP_EXISTING\", \"False\")"
+    },
+    {
+      "key": "CLI_VERIFY_SSL",
+      "line": 27,
+      "column": 11,
+      "type": "boolean",
+      "context": "os.getenv(\"CLI_VERIFY_SSL\", \"true\") == \"true\""
+    }
+  ],
+  "uniqueVariableTypes": {
+    "PYPI_API_TOKEN": "string",
+    "RELEASE_SIGN_ARTIFACTS": "boolean",
+    "RELEASE_PARALLEL_UPLOADS": "number",
+    "RELEASE_TAG_PREFIX": "string",
+    "RELEASE_SKIP_EXISTING": "boolean",
+    "CLI_VERIFY_SSL": "boolean"
+  },
+  "negativeTraps": [
+    {
+      "key": "TWINE_LEGACY_PASSWORD",
+      "line": 13,
+      "trapType": "comment",
+      "snippet": "# Comment trap: os.environ['TWINE_LEGACY_PASSWORD']"
+    },
+    {
+      "key": "PYPI_REPOSITORY_URL",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "help_line = \"Export os.getenv('PYPI_REPOSITORY_URL') for TestPyPI\""
+    }
+  ]
+}

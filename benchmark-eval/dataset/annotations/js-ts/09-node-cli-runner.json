@@ -1,0 +1,90 @@
+{
+  "file": "js-ts/09-node-cli-runner.js",
+  "languageId": "javascript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Node.js CLI runner (modeled on npm/cli)",
+  "references": [
+    {
+      "key": "NPM_CONFIG_REGISTRY",
+      "line": 3,
+      "column": 22,
+      "type": "string",
+      "context": "process.env.NPM_CONFIG_REGISTRY || 'https://registry.npmjs.org'"
+    },
+    {
+      "key": "CLI_MAX_WORKERS",
+      "line": 4,
+      "column": 30,
+      "type": "number",
+      "context": "parseInt(process.env.CLI_MAX_WORKERS, 10) || 4"
+    },
+    {
+      "key": "CI",
+      "line": 5,
+      "column": 17,
+      "type": "boolean",
+      "context": "process.env.CI === 'true'"
+    },
+    {
+      "key": "NO_COLOR",
+      "line": 6,
+      "column": 24,
+      "type": "boolean",
+      "context": "process.env['NO_COLOR'] === 'true'"
+    },
+    {
+      "key": "CLI_TIMEOUT_SEC",
+      "line": 7,
+      "column": 21,
+      "type": "number",
+      "context": "process.env.CLI_TIMEOUT_SEC ?? 60"
+    },
+    {
+      "key": "CLI_VERBOSE",
+      "line": 8,
+      "column": 18,
+      "type": "string",
+      "context": "process.env.CLI_VERBOSE ? 1 : 0"
+    },
+    {
+      "key": "CLI_AUTH_TOKEN",
+      "line": 10,
+      "column": 7,
+      "type": "string",
+      "context": "if (!process.env.CLI_AUTH_TOKEN)"
+    },
+    {
+      "key": "CI",
+      "line": 26,
+      "column": 9,
+      "type": "boolean",
+      "context": "process.env.CI !== 'true'"
+    },
+    {
+      "key": "NODE_ENV",
+      "line": 26,
+      "column": 38,
+      "type": "string",
+      "context": "process.env.NODE_ENV !== 'test'"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "NPM_CONFIG_REGISTRY": "string",
+    "CLI_MAX_WORKERS": "number",
+    "CI": "boolean",
+    "NO_COLOR": "boolean",
+    "CLI_TIMEOUT_SEC": "number",
+    "CLI_VERBOSE": "string",
+    "CLI_AUTH_TOKEN": "string",
+    "NODE_ENV": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "CLI_AUTH_TOKEN_EXAMPLE",
+      "line": 12,
+      "trapType": "string_literal",
+      "snippet": "console.info('Tip: set process.env.CLI_AUTH_TOKEN_EXAMPLE for private registries');"
+    }
+  ]
+}

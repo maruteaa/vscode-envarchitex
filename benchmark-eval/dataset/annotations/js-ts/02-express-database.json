@@ -1,0 +1,111 @@
+{
+  "file": "js-ts/02-express-database.js",
+  "languageId": "javascript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Express DB pool (modeled on expressjs/express)",
+  "references": [
+    {
+      "key": "DATABASE_URL",
+      "line": 6,
+      "column": 4,
+      "type": "string",
+      "context": "const { DATABASE_URL, ... } = process.env;"
+    },
+    {
+      "key": "DB_POOL_MIN",
+      "line": 7,
+      "column": 4,
+      "type": "number",
+      "context": "DB_POOL_MIN = 2"
+    },
+    {
+      "key": "DB_POOL_MAX",
+      "line": 8,
+      "column": 4,
+      "type": "number",
+      "context": "DB_POOL_MAX: maxConnections = 20"
+    },
+    {
+      "key": "DB_SSL_REJECT_UNAUTHORIZED",
+      "line": 9,
+      "column": 4,
+      "type": "boolean",
+      "context": "DB_SSL_REJECT_UNAUTHORIZED = false"
+    },
+    {
+      "key": "DB_IDLE_TIMEOUT_MS",
+      "line": 12,
+      "column": 40,
+      "type": "number",
+      "context": "Number.parseInt(process.env.DB_IDLE_TIMEOUT_MS, 10)"
+    },
+    {
+      "key": "DB_STATEMENT_TIMEOUT_MS",
+      "line": 13,
+      "column": 30,
+      "type": "number",
+      "context": "+process.env.DB_STATEMENT_TIMEOUT_MS"
+    },
+    {
+      "key": "REDIS_URL",
+      "line": 14,
+      "column": 19,
+      "type": "string",
+      "context": "process.env[\"REDIS_URL\"]"
+    },
+    {
+      "key": "ENABLE_READ_REPLICA",
+      "line": 15,
+      "column": 37,
+      "type": "boolean",
+      "context": "Boolean(process.env.ENABLE_READ_REPLICA)"
+    },
+    {
+      "key": "LOG_SLOW_QUERIES",
+      "line": 16,
+      "column": 29,
+      "type": "string",
+      "context": "process.env.LOG_SLOW_QUERIES ? 100 : 1000"
+    },
+    {
+      "key": "DATABASE_URL",
+      "line": 36,
+      "column": 17,
+      "type": "boolean",
+      "context": "Boolean(process.env.DATABASE_URL)"
+    },
+    {
+      "key": "REDIS_URL",
+      "line": 36,
+      "column": 54,
+      "type": "boolean",
+      "context": "Boolean(process.env.REDIS_URL)"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "DATABASE_URL": "boolean",
+    "DB_POOL_MIN": "number",
+    "DB_POOL_MAX": "number",
+    "DB_SSL_REJECT_UNAUTHORIZED": "boolean",
+    "DB_IDLE_TIMEOUT_MS": "number",
+    "DB_STATEMENT_TIMEOUT_MS": "number",
+    "REDIS_URL": "boolean",
+    "ENABLE_READ_REPLICA": "boolean",
+    "LOG_SLOW_QUERIES": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "OLD_PG_PASSWORD",
+      "line": 2,
+      "trapType": "comment",
+      "snippet": " * Do not hardcode process.env.OLD_PG_PASSWORD here"
+    },
+    {
+      "key": "FAKE_DB_SHARD",
+      "line": 17,
+      "trapType": "string_literal",
+      "snippet": "const docHint = 'Configure process.env.FAKE_DB_SHARD for sharded deployments';"
+    }
+  ]
+}

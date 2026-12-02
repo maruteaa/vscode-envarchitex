@@ -1,0 +1,78 @@
+{
+  "file": "polyglot/04-ruby-rails-puma.rb",
+  "languageId": "ruby",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "Ruby on Rails Puma config",
+  "references": [
+    {
+      "key": "RAILS_ENV",
+      "line": 5,
+      "column": 13,
+      "type": "string",
+      "context": "ENV.fetch('RAILS_ENV', 'development')"
+    },
+    {
+      "key": "PORT",
+      "line": 6,
+      "column": 9,
+      "type": "number",
+      "context": "ENV.fetch('PORT', '3000').to_i"
+    },
+    {
+      "key": "WEB_CONCURRENCY",
+      "line": 7,
+      "column": 12,
+      "type": "number",
+      "context": "ENV['WEB_CONCURRENCY'].to_i"
+    },
+    {
+      "key": "PUMA_PRELOAD_APP",
+      "line": 8,
+      "column": 12,
+      "type": "boolean",
+      "context": "ENV['PUMA_PRELOAD_APP'] == 'true'"
+    },
+    {
+      "key": "RAILS_ENV",
+      "line": 9,
+      "column": 15,
+      "type": "string",
+      "context": "ENV['RAILS_ENV'] == 'staging'"
+    },
+    {
+      "key": "SECRET_KEY_BASE",
+      "line": 10,
+      "column": 16,
+      "type": "string",
+      "context": "ENV['SECRET_KEY_BASE']"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "RAILS_ENV": "string",
+    "PORT": "number",
+    "WEB_CONCURRENCY": "number",
+    "PUMA_PRELOAD_APP": "boolean",
+    "SECRET_KEY_BASE": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "PUMA_OLD_THREADS",
+      "line": 2,
+      "trapType": "comment",
+      "snippet": "# Legacy comment: ENV['PUMA_OLD_THREADS']"
+    },
+    {
+      "key": "RAILS_FAKE_MASTER_KEY",
+      "line": 12,
+      "trapType": "string_literal",
+      "snippet": "doc_hint = \"Export ENV['RAILS_FAKE_MASTER_KEY'] locally\""
+    },
+    {
+      "key": "PUMA_IGNORED_REGEX",
+      "line": 13,
+      "trapType": "regex_literal",
+      "snippet": "pattern = /ENV\\['PUMA_IGNORED_REGEX'\\]/"
+    }
+  ]
+}

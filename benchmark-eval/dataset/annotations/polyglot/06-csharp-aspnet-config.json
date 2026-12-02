@@ -1,0 +1,57 @@
+{
+  "file": "polyglot/06-csharp-aspnet-config.cs",
+  "languageId": "csharp",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "C# ASP.NET Core config",
+  "references": [
+    {
+      "key": "SQL_CONNECTION_STRING",
+      "line": 9,
+      "column": 12,
+      "type": "string",
+      "context": "Environment.GetEnvironmentVariable(\"SQL_CONNECTION_STRING\") ?? string.Empty"
+    },
+    {
+      "key": "ASPNETCORE_PORT",
+      "line": 12,
+      "column": 22,
+      "type": "number",
+      "context": "int.Parse(Environment.GetEnvironmentVariable(\"ASPNETCORE_PORT\") ?? \"5000\")"
+    },
+    {
+      "key": "ENABLE_SWAGGER_UI",
+      "line": 15,
+      "column": 23,
+      "type": "boolean",
+      "context": "bool.Parse(Environment.GetEnvironmentVariable(\"ENABLE_SWAGGER_UI\") ?? \"false\")"
+    },
+    {
+      "key": "HTTP_TIMEOUT_SEC",
+      "line": 18,
+      "column": 29,
+      "type": "number",
+      "context": "Convert.ToDouble(Environment.GetEnvironmentVariable(@\"HTTP_TIMEOUT_SEC\") ?? \"30\")"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "SQL_CONNECTION_STRING": "string",
+    "ASPNETCORE_PORT": "number",
+    "ENABLE_SWAGGER_UI": "boolean",
+    "HTTP_TIMEOUT_SEC": "number"
+  },
+  "negativeTraps": [
+    {
+      "key": "ASPNET_LEGACY_KEY",
+      "line": 20,
+      "trapType": "comment",
+      "snippet": "// Comment trap: Environment.GetEnvironmentVariable(\"ASPNET_LEGACY_KEY\")"
+    },
+    {
+      "key": "FAKE_CSHARP_KEY",
+      "line": 21,
+      "trapType": "string_literal",
+      "snippet": "public string DocsHint => \"Set Environment.GetEnvironmentVariable(\\\"FAKE_CSHARP_KEY\\\")\";"
+    }
+  ]
+}

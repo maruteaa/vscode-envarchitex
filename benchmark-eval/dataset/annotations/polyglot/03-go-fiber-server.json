@@ -1,0 +1,73 @@
+{
+  "file": "polyglot/03-go-fiber-server.go",
+  "languageId": "go",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "Go Fiber server config",
+  "references": [
+    {
+      "key": "FIBER_LISTEN_ADDR",
+      "line": 19,
+      "column": 9,
+      "type": "string",
+      "context": "os.Getenv(\"FIBER_LISTEN_ADDR\")"
+    },
+    {
+      "key": "FIBER_PORT",
+      "line": 20,
+      "column": 25,
+      "type": "number",
+      "context": "strconv.Atoi(os.Getenv(\"FIBER_PORT\"))"
+    },
+    {
+      "key": "FIBER_READ_TIMEOUT_MS",
+      "line": 21,
+      "column": 32,
+      "type": "number",
+      "context": "strconv.ParseInt(os.Getenv(\"FIBER_READ_TIMEOUT_MS\"), 10, 64)"
+    },
+    {
+      "key": "FIBER_ENABLE_GZIP",
+      "line": 22,
+      "column": 30,
+      "type": "boolean",
+      "context": "strconv.ParseBool(os.Getenv(\"FIBER_ENABLE_GZIP\"))"
+    },
+    {
+      "key": "GO_ENV",
+      "line": 23,
+      "column": 11,
+      "type": "string",
+      "context": "os.Getenv(\"GO_ENV\") == \"production\""
+    },
+    {
+      "key": "FIBER_AUTH_TOKEN",
+      "line": 24,
+      "column": 13,
+      "type": "string",
+      "context": "os.LookupEnv(\"FIBER_AUTH_TOKEN\")"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "FIBER_LISTEN_ADDR": "string",
+    "FIBER_PORT": "number",
+    "FIBER_READ_TIMEOUT_MS": "number",
+    "FIBER_ENABLE_GZIP": "boolean",
+    "GO_ENV": "string",
+    "FIBER_AUTH_TOKEN": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "FIBER_OLD_PORT",
+      "line": 26,
+      "trapType": "comment",
+      "snippet": "// Deprecated: os.Getenv(\"FIBER_OLD_PORT\")"
+    },
+    {
+      "key": "FIBER_FAKE_SECRET",
+      "line": 27,
+      "trapType": "string_literal",
+      "snippet": "_ = \"Pass os.Getenv(\\\"FIBER_FAKE_SECRET\\\") via secret manager\""
+    }
+  ]
+}

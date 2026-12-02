@@ -1,0 +1,101 @@
+{
+  "file": "js-ts/01-express-server.js",
+  "languageId": "javascript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Express HTTP server (modeled on expressjs/express)",
+  "references": [
+    {
+      "key": "PORT",
+      "line": 6,
+      "column": 24,
+      "type": "number",
+      "context": "parseInt(process.env.PORT, 10) || 3000"
+    },
+    {
+      "key": "HOST",
+      "line": 7,
+      "column": 15,
+      "type": "string",
+      "context": "process.env.HOST || '0.0.0.0'"
+    },
+    {
+      "key": "NODE_ENV",
+      "line": 8,
+      "column": 18,
+      "type": "string",
+      "context": "process.env.NODE_ENV || 'development'"
+    },
+    {
+      "key": "TRUST_PROXY",
+      "line": 9,
+      "column": 21,
+      "type": "boolean",
+      "context": "process.env.TRUST_PROXY === 'true'"
+    },
+    {
+      "key": "REQUEST_TIMEOUT_MS",
+      "line": 10,
+      "column": 34,
+      "type": "number",
+      "context": "Number(process.env.REQUEST_TIMEOUT_MS) || 15000"
+    },
+    {
+      "key": "CORS_ORIGIN",
+      "line": 11,
+      "column": 21,
+      "type": "string",
+      "context": "process.env['CORS_ORIGIN'] || '*'"
+    },
+    {
+      "key": "SESSION_SECRET",
+      "line": 13,
+      "column": 7,
+      "type": "string",
+      "context": "if (!process.env.SESSION_SECRET)"
+    },
+    {
+      "key": "NODE_ENV",
+      "line": 34,
+      "column": 9,
+      "type": "string",
+      "context": "process.env.NODE_ENV === 'production'"
+    },
+    {
+      "key": "PORT",
+      "line": 34,
+      "column": 58,
+      "type": "boolean",
+      "context": "Boolean(process.env.PORT)"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "PORT": "boolean",
+    "HOST": "string",
+    "NODE_ENV": "string",
+    "TRUST_PROXY": "boolean",
+    "REQUEST_TIMEOUT_MS": "number",
+    "CORS_ORIGIN": "string",
+    "SESSION_SECRET": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "LEGACY_HTTP_PORT",
+      "line": 2,
+      "trapType": "comment",
+      "snippet": "// Legacy note: process.env.LEGACY_HTTP_PORT was deprecated in v2"
+    },
+    {
+      "key": "SESSION_SECRET",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "throw new Error('Missing process.env.SESSION_SECRET in environment');"
+    },
+    {
+      "key": "INTERNAL_TOKEN",
+      "line": 17,
+      "trapType": "regex_literal",
+      "snippet": "const secretPattern = /process\\.env\\.INTERNAL_TOKEN/;"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "file": "polyglot/05-java-spring-config.java",
+  "languageId": "java",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "Java Spring Boot config",
+  "references": [
+    {
+      "key": "SPRING_DATASOURCE_URL",
+      "line": 7,
+      "column": 15,
+      "type": "string",
+      "context": "System.getenv(\"SPRING_DATASOURCE_URL\")"
+    },
+    {
+      "key": "SERVER_PORT",
+      "line": 11,
+      "column": 32,
+      "type": "number",
+      "context": "Integer.parseInt(System.getenv(\"SERVER_PORT\"))"
+    },
+    {
+      "key": "MANAGEMENT_METRICS_ENABLED",
+      "line": 15,
+      "column": 36,
+      "type": "boolean",
+      "context": "Boolean.parseBoolean(System.getenv(\"MANAGEMENT_METRICS_ENABLED\"))"
+    },
+    {
+      "key": "ENABLE_DEBUG_HEADER",
+      "line": 19,
+      "column": 39,
+      "type": "boolean",
+      "context": "\"TRUE\".equalsIgnoreCase(System.getenv(\"ENABLE_DEBUG_HEADER\"))"
+    },
+    {
+      "key": "SPRING_PROFILES_ACTIVE",
+      "line": 23,
+      "column": 35,
+      "type": "string",
+      "context": "\"production\".equals(System.getenv(\"SPRING_PROFILES_ACTIVE\"))"
+    },
+    {
+      "key": "CLOUD_REGION",
+      "line": 28,
+      "column": 15,
+      "type": "string",
+      "context": "System.getenv().get(\"CLOUD_REGION\") != null"
+    },
+    {
+      "key": "CLOUD_REGION",
+      "line": 28,
+      "column": 61,
+      "type": "string",
+      "context": "System.getenv().get(\"CLOUD_REGION\")"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "SPRING_DATASOURCE_URL": "string",
+    "SERVER_PORT": "number",
+    "MANAGEMENT_METRICS_ENABLED": "boolean",
+    "ENABLE_DEBUG_HEADER": "boolean",
+    "SPRING_PROFILES_ACTIVE": "string",
+    "CLOUD_REGION": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "OLD_JDBC_URL",
+      "line": 6,
+      "trapType": "comment",
+      "snippet": "// Legacy: System.getenv(\"OLD_JDBC_URL\")"
+    },
+    {
+      "key": "JAVA_FAKE_KEY",
+      "line": 27,
+      "trapType": "string_literal",
+      "snippet": "String doc = \"Set System.getenv(\\\"JAVA_FAKE_KEY\\\") in container\";"
+    }
+  ]
+}

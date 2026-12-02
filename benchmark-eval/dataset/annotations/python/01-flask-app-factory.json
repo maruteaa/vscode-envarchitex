@@ -1,0 +1,86 @@
+{
+  "file": "python/01-flask-app-factory.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Flask app factory (modeled on pallets/flask)",
+  "references": [
+    {
+      "key": "FLASK_SECRET_KEY",
+      "line": 8,
+      "column": 17,
+      "type": "string",
+      "context": "os.environ[\"FLASK_SECRET_KEY\"]"
+    },
+    {
+      "key": "FLASK_DEBUG",
+      "line": 9,
+      "column": 17,
+      "type": "boolean",
+      "context": "os.getenv(\"FLASK_DEBUG\", \"false\") == \"true\""
+    },
+    {
+      "key": "FLASK_RUN_PORT",
+      "line": 10,
+      "column": 15,
+      "type": "number",
+      "context": "int(os.getenv(\"FLASK_RUN_PORT\", \"5000\"))"
+    },
+    {
+      "key": "SQLALCHEMY_DATABASE_URI",
+      "line": 11,
+      "column": 21,
+      "type": "string",
+      "context": "os.environ.get(\"SQLALCHEMY_DATABASE_URI\", \"sqlite:///app.db\")"
+    },
+    {
+      "key": "MAX_CONTENT_MB",
+      "line": 12,
+      "column": 25,
+      "type": "number",
+      "context": "int(os.environ.get(\"MAX_CONTENT_MB\", 16))"
+    },
+    {
+      "key": "SESSION_COOKIE_SECURE",
+      "line": 13,
+      "column": 28,
+      "type": "boolean",
+      "context": "os.getenv(\"SESSION_COOKIE_SECURE\", \"True\")"
+    },
+    {
+      "key": "FLASK_DEBUG",
+      "line": 30,
+      "column": 11,
+      "type": "boolean",
+      "context": "os.getenv(\"FLASK_DEBUG\", \"false\") == \"true\""
+    }
+  ],
+  "uniqueVariableTypes": {
+    "FLASK_SECRET_KEY": "string",
+    "FLASK_DEBUG": "boolean",
+    "FLASK_RUN_PORT": "number",
+    "SQLALCHEMY_DATABASE_URI": "string",
+    "MAX_CONTENT_MB": "number",
+    "SESSION_COOKIE_SECURE": "boolean"
+  },
+  "negativeTraps": [
+    {
+      "key": "FLASK_OLD_SECRET",
+      "line": 2,
+      "trapType": "docstring",
+      "snippet": "Legacy note: os.environ['FLASK_OLD_SECRET'] is no longer read here."
+    },
+    {
+      "key": "FLASK_UNUSED_HINT",
+      "line": 15,
+      "trapType": "comment",
+      "snippet": "# Example reference in comment: os.getenv('FLASK_UNUSED_HINT')"
+    },
+    {
+      "key": "FLASK_DOCS_EXAMPLE",
+      "line": 16,
+      "trapType": "string_literal",
+      "snippet": "help_text = \"Set os.environ['FLASK_DOCS_EXAMPLE'] in production\""
+    }
+  ]
+}

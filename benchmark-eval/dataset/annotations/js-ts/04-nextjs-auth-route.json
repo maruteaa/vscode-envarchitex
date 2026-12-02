@@ -1,0 +1,73 @@
+{
+  "file": "js-ts/04-nextjs-auth-route.ts",
+  "languageId": "typescript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Next.js API route TS (modeled on vercel/next.js)",
+  "references": [
+    {
+      "key": "AUTH_ISSUER_URL",
+      "line": 12,
+      "column": 20,
+      "type": "string",
+      "context": "process.env.AUTH_ISSUER_URL ?? 'https://auth.example.com'"
+    },
+    {
+      "key": "AUTH_CLIENT_ID",
+      "line": 13,
+      "column": 19,
+      "type": "string",
+      "context": "process.env[\"AUTH_CLIENT_ID\"] ?? ''"
+    },
+    {
+      "key": "AUTH_TOKEN_TTL_SEC",
+      "line": 14,
+      "column": 35,
+      "type": "number",
+      "context": "parseInt(process.env.AUTH_TOKEN_TTL_SEC, 10)"
+    },
+    {
+      "key": "AUTH_STRICT_AUDIENCE",
+      "line": 15,
+      "column": 25,
+      "type": "boolean",
+      "context": "process.env.AUTH_STRICT_AUDIENCE !== 'false'"
+    },
+    {
+      "key": "NODE_ENV",
+      "line": 16,
+      "column": 23,
+      "type": "string",
+      "context": "process.env.NODE_ENV === 'production'"
+    },
+    {
+      "key": "JWKS_CACHE_MAX_AGE",
+      "line": 17,
+      "column": 22,
+      "type": "number",
+      "context": "const rawCacheAge = process.env.JWKS_CACHE_MAX_AGE; parseInt(rawCacheAge || '3600', 10)"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "AUTH_ISSUER_URL": "string",
+    "AUTH_CLIENT_ID": "string",
+    "AUTH_TOKEN_TTL_SEC": "number",
+    "AUTH_STRICT_AUDIENCE": "boolean",
+    "NODE_ENV": "string",
+    "JWKS_CACHE_MAX_AGE": "number"
+  },
+  "negativeTraps": [
+    {
+      "key": "AUTH_LEGACY",
+      "line": 20,
+      "trapType": "comment",
+      "snippet": "// Regex validation for env placeholder diagnostics: /process\\.env\\.AUTH_LEGACY/"
+    },
+    {
+      "key": "AUTH_LEGACY",
+      "line": 21,
+      "trapType": "regex_literal",
+      "snippet": "const placeholderRegex = /process\\.env\\.AUTH_LEGACY/;"
+    }
+  ]
+}

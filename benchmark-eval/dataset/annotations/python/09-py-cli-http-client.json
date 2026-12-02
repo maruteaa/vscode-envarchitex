@@ -1,0 +1,73 @@
+{
+  "file": "python/09-py-cli-http-client.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Python CLI HTTP client (modeled on httpie/cli)",
+  "references": [
+    {
+      "key": "CLI_API_BASE_URL",
+      "line": 6,
+      "column": 15,
+      "type": "string",
+      "context": "os.getenv(\"CLI_API_BASE_URL\", \"https://api.example.com\")"
+    },
+    {
+      "key": "CLI_HTTP_TIMEOUT_SEC",
+      "line": 7,
+      "column": 24,
+      "type": "number",
+      "context": "float(os.getenv(\"CLI_HTTP_TIMEOUT_SEC\", \"10.0\"))"
+    },
+    {
+      "key": "CLI_VERIFY_SSL",
+      "line": 8,
+      "column": 17,
+      "type": "boolean",
+      "context": "os.getenv(\"CLI_VERIFY_SSL\", \"true\") == \"true\""
+    },
+    {
+      "key": "REQUESTS_CA_BUNDLE",
+      "line": 9,
+      "column": 16,
+      "type": "string",
+      "context": "os.environ.get(\"REQUESTS_CA_BUNDLE\")"
+    },
+    {
+      "key": "HTTPS_PROXY",
+      "line": 10,
+      "column": 16,
+      "type": "string",
+      "context": "os.environ.get(\"HTTPS_PROXY\")"
+    },
+    {
+      "key": "CLI_MAX_REDIRECTS",
+      "line": 11,
+      "column": 20,
+      "type": "number",
+      "context": "os.getenv(\"CLI_MAX_REDIRECTS\", 5)"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "CLI_API_BASE_URL": "string",
+    "CLI_HTTP_TIMEOUT_SEC": "number",
+    "CLI_VERIFY_SSL": "boolean",
+    "REQUESTS_CA_BUNDLE": "string",
+    "HTTPS_PROXY": "string",
+    "CLI_MAX_REDIRECTS": "number"
+  },
+  "negativeTraps": [
+    {
+      "key": "CLI_OLD_USER_AGENT",
+      "line": 13,
+      "trapType": "comment",
+      "snippet": "# Trap: os.getenv('CLI_OLD_USER_AGENT')"
+    },
+    {
+      "key": "HTTP_PROXY",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "msg = 'See os.environ[\"HTTP_PROXY\"] docs for proxy syntax'"
+    }
+  ]
+}

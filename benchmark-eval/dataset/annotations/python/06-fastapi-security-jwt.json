@@ -1,0 +1,73 @@
+{
+  "file": "python/06-fastapi-security-jwt.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "FastAPI JWT auth (modeled on tiangolo/fastapi)",
+  "references": [
+    {
+      "key": "JWT_SIGNING_KEY",
+      "line": 6,
+      "column": 17,
+      "type": "string",
+      "context": "os.environ[\"JWT_SIGNING_KEY\"]"
+    },
+    {
+      "key": "JWT_ALGORITHM",
+      "line": 7,
+      "column": 20,
+      "type": "string",
+      "context": "os.getenv(\"JWT_ALGORITHM\", \"HS256\")"
+    },
+    {
+      "key": "JWT_ACCESS_TTL_MINUTES",
+      "line": 8,
+      "column": 29,
+      "type": "number",
+      "context": "int(os.getenv(\"JWT_ACCESS_TTL_MINUTES\", \"30\"))"
+    },
+    {
+      "key": "JWT_REFRESH_TTL_DAYS",
+      "line": 9,
+      "column": 23,
+      "type": "number",
+      "context": "os.environ.get(\"JWT_REFRESH_TTL_DAYS\", 7)"
+    },
+    {
+      "key": "JWT_VERIFY_AUDIENCE",
+      "line": 10,
+      "column": 22,
+      "type": "boolean",
+      "context": "bool(os.environ.get(\"JWT_VERIFY_AUDIENCE\"))"
+    },
+    {
+      "key": "JWT_ISSUER",
+      "line": 11,
+      "column": 13,
+      "type": "string",
+      "context": "os.getenv(\"JWT_ISSUER\")"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "JWT_SIGNING_KEY": "string",
+    "JWT_ALGORITHM": "string",
+    "JWT_ACCESS_TTL_MINUTES": "number",
+    "JWT_REFRESH_TTL_DAYS": "number",
+    "JWT_VERIFY_AUDIENCE": "boolean",
+    "JWT_ISSUER": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "JWT_OLD_PUBLIC_KEY",
+      "line": 13,
+      "trapType": "docstring",
+      "snippet": "\"\"\"Docstring note: os.getenv('JWT_OLD_PUBLIC_KEY') was rotated.\"\"\""
+    },
+    {
+      "key": "JWT_SIGNING_KEY",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "err_msg = 'Configure os.getenv(\"JWT_SIGNING_KEY\") before startup'"
+    }
+  ]
+}

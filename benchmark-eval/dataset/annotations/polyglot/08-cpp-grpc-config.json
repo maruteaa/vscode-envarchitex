@@ -1,0 +1,57 @@
+{
+  "file": "polyglot/08-cpp-grpc-config.cpp",
+  "languageId": "cpp",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "C++ gRPC microservice config",
+  "references": [
+    {
+      "key": "GRPC_BIND_ENDPOINT",
+      "line": 17,
+      "column": 27,
+      "type": "string",
+      "context": "std::getenv(\"GRPC_BIND_ENDPOINT\")"
+    },
+    {
+      "key": "GRPC_MAX_THREADS",
+      "line": 18,
+      "column": 31,
+      "type": "number",
+      "context": "std::stoi(std::getenv(\"GRPC_MAX_THREADS\"))"
+    },
+    {
+      "key": "GRPC_DEADLINE_MS",
+      "line": 19,
+      "column": 34,
+      "type": "number",
+      "context": "std::stod(getenv(\"GRPC_DEADLINE_MS\"))"
+    },
+    {
+      "key": "GRPC_TLS_CERT_PATH",
+      "line": 20,
+      "column": 23,
+      "type": "string",
+      "context": "std::getenv(\"GRPC_TLS_CERT_PATH\")"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "GRPC_BIND_ENDPOINT": "string",
+    "GRPC_MAX_THREADS": "number",
+    "GRPC_DEADLINE_MS": "number",
+    "GRPC_TLS_CERT_PATH": "string"
+  },
+  "negativeTraps": [
+    {
+      "key": "GRPC_OLD_PORT",
+      "line": 13,
+      "trapType": "comment",
+      "snippet": "// Comment trap: std::getenv(\"GRPC_OLD_PORT\")"
+    },
+    {
+      "key": "GRPC_FAKE_SECRET",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "const char* doc = \"Configure std::getenv(\\\"GRPC_FAKE_SECRET\\\") via env\";"
+    }
+  ]
+}

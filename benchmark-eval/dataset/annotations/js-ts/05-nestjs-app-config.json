@@ -1,0 +1,88 @@
+{
+  "file": "js-ts/05-nestjs-app-config.ts",
+  "languageId": "typescript",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "NestJS app config (modeled on nestjs/nest)",
+  "references": [
+    {
+      "key": "NODE_ENV",
+      "line": 12,
+      "column": 17,
+      "type": "string",
+      "context": "process.env.NODE_ENV === 'production'"
+    },
+    {
+      "key": "PORT",
+      "line": 14,
+      "column": 15,
+      "type": "number",
+      "context": "process.env.PORT ?? 4000"
+    },
+    {
+      "key": "API_GLOBAL_PREFIX",
+      "line": 15,
+      "column": 20,
+      "type": "string",
+      "context": "process.env.API_GLOBAL_PREFIX || 'api/v1'"
+    },
+    {
+      "key": "ENABLE_SWAGGER",
+      "line": 16,
+      "column": 25,
+      "type": "boolean",
+      "context": "process.env.ENABLE_SWAGGER ?? false"
+    },
+    {
+      "key": "RATE_LIMIT_MAX",
+      "line": 17,
+      "column": 30,
+      "type": "number",
+      "context": "Number(process.env.RATE_LIMIT_MAX || 120)"
+    },
+    {
+      "key": "JWT_SECRET",
+      "line": 18,
+      "column": 20,
+      "type": "string",
+      "context": "process.env['JWT_SECRET'] || ''"
+    },
+    {
+      "key": "ENABLE_CORS",
+      "line": 19,
+      "column": 30,
+      "type": "boolean",
+      "context": "Boolean(process.env.ENABLE_CORS)"
+    },
+    {
+      "key": "JWT_SECRET",
+      "line": 21,
+      "column": 7,
+      "type": "string",
+      "context": "if (!process.env.JWT_SECRET)"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "NODE_ENV": "string",
+    "PORT": "number",
+    "API_GLOBAL_PREFIX": "string",
+    "ENABLE_SWAGGER": "boolean",
+    "RATE_LIMIT_MAX": "number",
+    "JWT_SECRET": "string",
+    "ENABLE_CORS": "boolean"
+  },
+  "negativeTraps": [
+    {
+      "key": "JWT_FALLBACK_KEY",
+      "line": 22,
+      "trapType": "comment",
+      "snippet": "// Warning: process.env.JWT_FALLBACK_KEY is ignored in strict mode"
+    },
+    {
+      "key": "JWT_SECRET",
+      "line": 23,
+      "trapType": "string_literal",
+      "snippet": "console.warn('JWT_SECRET is empty; ensure process.env.JWT_SECRET is provided.');"
+    }
+  ]
+}

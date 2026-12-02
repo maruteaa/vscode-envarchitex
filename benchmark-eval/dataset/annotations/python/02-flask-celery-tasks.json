@@ -1,0 +1,81 @@
+{
+  "file": "python/02-flask-celery-tasks.py",
+  "languageId": "python",
+  "corpusGroup": "core-oss",
+  "origin": "curated-synthetic-representative",
+  "domain": "Flask Celery worker (modeled on pallets/flask + celery)",
+  "references": [
+    {
+      "key": "CELERY_BROKER_URL",
+      "line": 7,
+      "column": 17,
+      "type": "string",
+      "context": "os.environ[\"CELERY_BROKER_URL\"]"
+    },
+    {
+      "key": "CELERY_RESULT_BACKEND",
+      "line": 8,
+      "column": 21,
+      "type": "string",
+      "context": "os.getenv(\"CELERY_RESULT_BACKEND\", \"redis://localhost:6379/1\")"
+    },
+    {
+      "key": "CELERY_SOFT_TIME_LIMIT",
+      "line": 9,
+      "column": 31,
+      "type": "number",
+      "context": "int(os.environ[\"CELERY_SOFT_TIME_LIMIT\"])"
+    },
+    {
+      "key": "CELERY_PREFETCH_MULTIPLIER",
+      "line": 10,
+      "column": 22,
+      "type": "number",
+      "context": "os.environ.get(\"CELERY_PREFETCH_MULTIPLIER\", 4)"
+    },
+    {
+      "key": "CELERY_TASK_ACKS_LATE",
+      "line": 11,
+      "column": 21,
+      "type": "boolean",
+      "context": "bool(os.getenv(\"CELERY_TASK_ACKS_LATE\"))"
+    },
+    {
+      "key": "CELERY_IGNORE_RESULT",
+      "line": 12,
+      "column": 20,
+      "type": "boolean",
+      "context": "os.getenv(\"CELERY_IGNORE_RESULT\", \"False\") == \"true\""
+    },
+    {
+      "key": "FLASK_DEBUG",
+      "line": 29,
+      "column": 11,
+      "type": "boolean",
+      "context": "os.getenv(\"FLASK_DEBUG\", \"false\") == \"true\""
+    }
+  ],
+  "uniqueVariableTypes": {
+    "CELERY_BROKER_URL": "string",
+    "CELERY_RESULT_BACKEND": "string",
+    "CELERY_SOFT_TIME_LIMIT": "number",
+    "CELERY_PREFETCH_MULTIPLIER": "number",
+    "CELERY_TASK_ACKS_LATE": "boolean",
+    "CELERY_IGNORE_RESULT": "boolean",
+    "FLASK_DEBUG": "boolean"
+  },
+  "negativeTraps": [
+    {
+      "key": "CELERY_LEGACY_PICKLE",
+      "line": 14,
+      "trapType": "comment",
+      "snippet": "# Do not enable os.getenv('CELERY_LEGACY_PICKLE')"
+    },
+    {
+      "key": "CELERY_BROKER_URL",
+      "line": 15,
+      "trapType": "string_literal",
+      "snippet": "banner = 'Use os.getenv(\"CELERY_BROKER_URL\") to configure workers'"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "file": "polyglot/07-c-daemon-config.c",
+  "languageId": "c",
+  "corpusGroup": "polyglot",
+  "origin": "curated-synthetic-representative",
+  "domain": "C daemon runtime config",
+  "references": [
+    {
+      "key": "DAEMON_SOCKET_PATH",
+      "line": 17,
+      "column": 22,
+      "type": "string",
+      "context": "cfg.socket_path = getenv(\"DAEMON_SOCKET_PATH\");"
+    },
+    {
+      "key": "DAEMON_PORT",
+      "line": 18,
+      "column": 27,
+      "type": "number",
+      "context": "atoi(getenv(\"DAEMON_PORT\"))"
+    },
+    {
+      "key": "DAEMON_MAX_FDS",
+      "line": 19,
+      "column": 23,
+      "type": "number",
+      "context": "atol(getenv(\"DAEMON_MAX_FDS\"))"
+    },
+    {
+      "key": "DAEMON_SAMPLE_RATE",
+      "line": 20,
+      "column": 27,
+      "type": "number",
+      "context": "atof(getenv(\"DAEMON_SAMPLE_RATE\"))"
+    }
+  ],
+  "uniqueVariableTypes": {
+    "DAEMON_SOCKET_PATH": "string",
+    "DAEMON_PORT": "number",
+    "DAEMON_MAX_FDS": "number",
+    "DAEMON_SAMPLE_RATE": "number"
+  },
+  "negativeTraps": [
+    {
+      "key": "DAEMON_LEGACY_SOCKET",
+      "line": 13,
+      "trapType": "comment",
+      "snippet": "/* Comment trap: getenv(\"DAEMON_LEGACY_SOCKET\") */"
+    },
+    {
+      "key": "DAEMON_FAKE_VAR",
+      "line": 14,
+      "trapType": "string_literal",
+      "snippet": "const char *help = \"Pass getenv(\\\"DAEMON_FAKE_VAR\\\") in systemd unit\";"
+    }
+  ]
+}
