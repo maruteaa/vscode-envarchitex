@@ -1,6 +1,6 @@
 # EnvArchitex Evaluation & Benchmark Suite (`benchmark-eval/`)
 
-Self-contained, reproducible empirical evaluation suite for **EnvArchitex** covering:
+Self-contained reproducible evaluations for **EnvArchitex**
 
 1. **Detection & Type Inference Accuracy (`accuracy/` + `dataset/`)** AST vs. naive Regex baseline across 28 curated files covering all 13 VS Code language IDs / 11 Tree-sitter WASM grammars, plus a $3 \times 3$ Type Inference Confusion Matrix.
 2. **Parsing & Cache Performance Benchmarks (`benchmarks/`)** Cold parse, stateless Warm full parse (`10` to `100,000` LOC + cross-grammar Python/Rust 1k LOC), and 64-entry LRU Cached Scan Hit latencies, plus 300-DPI Figure 4.10 generation.
