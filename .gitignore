@@ -4,4 +4,4 @@ out/
 *.vsix
 .vscode-test/
 *.log
-
+icon.png

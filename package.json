@@ -4,6 +4,7 @@
   "description": "AST-based detection of environment variables in JS/TS/Python/Rust/PHP/Go/Ruby/Java/C#/C++ with type inference and configurable auto-sync.",
   "version": "1.0.0",
   "publisher": "envarchitex",
+  "icon": "icon.png",
   "license": "MIT",
   "repository": {
     "type": "git",
