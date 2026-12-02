@@ -1,4 +1,4 @@
-# EnvArchitex Ground-Truth Annotation Rubric (`Lampiran B`)
+# EnvArchitex Ground-Truth Annotation Rubric
 
 This rubric defines the formal rules used to construct and annotate the EnvArchitex accuracy evaluation dataset (`dataset/`) **prior** to executing the AST scanner or Regex baseline.
 
