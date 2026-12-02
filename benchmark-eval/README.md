@@ -2,9 +2,9 @@
 
 Self-contained, reproducible empirical evaluation suite for **EnvArchitex** covering:
 
-1. **Detection & Type Inference Accuracy (`accuracy/` + `dataset/`)** — AST vs. naive Regex baseline across 28 curated files covering all 13 VS Code language IDs / 11 Tree-sitter WASM grammars, plus a $3 \times 3$ Type Inference Confusion Matrix.
-2. **Parsing & Cache Performance Benchmarks (`benchmarks/`)** — Cold parse, stateless Warm full parse (`10` to `100,000` LOC + cross-grammar Python/Rust 1k LOC), and 64-entry LRU Cached Scan Hit latencies, plus 300-DPI Figure 4.10 generation.
-3. **End-to-End Black-Box Suite (`blackbox/`)** — Automated 18-scenario (`TC-01`–`TC-18`) VS Code Extension Host integration suite alongside the 36 core unit/regression tests.
+1. **Detection & Type Inference Accuracy (`accuracy/` + `dataset/`)** AST vs. naive Regex baseline across 28 curated files covering all 13 VS Code language IDs / 11 Tree-sitter WASM grammars, plus a $3 \times 3$ Type Inference Confusion Matrix.
+2. **Parsing & Cache Performance Benchmarks (`benchmarks/`)** Cold parse, stateless Warm full parse (`10` to `100,000` LOC + cross-grammar Python/Rust 1k LOC), and 64-entry LRU Cached Scan Hit latencies, plus 300-DPI Figure 4.10 generation.
+3. **End-to-End Black-Box Suite (`blackbox/`)** Automated 18-scenario (`TC-01`–`TC-18`) VS Code Extension Host integration suite alongside the 36 core unit/regression tests.
 
 ## Folder Structure
 
@@ -67,7 +67,7 @@ Run all commands from inside `benchmark-eval/`:
 cd benchmark-eval
 ```
 
-### 1. Accuracy Evaluation (Track A — Tabel 4.7 & Tabel 4.8)
+### 1. Accuracy Evaluation
 
 ```bash
 npm run eval:accuracy
@@ -75,7 +75,7 @@ npm run eval:accuracy
 
 Outputs `results/accuracy-results.json`, `results/error-analysis.json`, and `results/accuracy-report.md`.
 
-### 2. Performance Benchmarks & Chart (Track B — Tabel 4.9 & Gambar 4.10)
+### 2. Performance Benchmarks & Chart 
 
 ```bash
 npm run bench
@@ -85,7 +85,7 @@ Deterministically generates synthetic fixtures in `benchmarks/fixtures/` (git-ig
 
 > Note: PNG rasterization uses `benchmarks/renderPng.ps1` (Windows `.NET System.Drawing`). On macOS/Linux, the vector chart `results/figure-4-10-parsing-performance.svg` is generated directly by Node.js.
 
-### 3. End-to-End Black-Box Suite (Track C — Tabel 4.6)
+### 3. End-to-End Black-Box Suite
 
 Compile the core unit tests in the repo root first if you want all 54 tests (`36` unit + `18` Black-Box) to execute together:
 
